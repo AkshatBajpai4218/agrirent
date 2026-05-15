@@ -1,0 +1,1126 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriRent - Equipment Rentals</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- QR Code Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- QR Code Scanner Library -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<!-- Firebase (Compat SDK keeps global firebase object for inline handlers) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #1c2419; --surface: #273323; --card: #313f2c; --border: #4a5f41;
+    --accent: #7fb24c; --accent2: #b88a5a; --text: #eef5e9;
+    --muted: #b7c7ae; --green: #66c26b; --red: #d07163;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Barlow', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: var(--bg); } ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; height: 64px; background: rgba(24, 23, 23, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .logo { font-family: 'Bebas Neue'; font-size: 28px; color: var(--accent); letter-spacing: 2px; cursor: pointer; }
+  .logo span { color: var(--text); }
+  .nav-links { display: flex; gap: 32px; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; transition: color .2s; cursor: pointer; }
+  .nav-links a:hover, .nav-links a.active { color: var(--text); }
+  .nav-actions { display: flex; gap: 12px; align-items: center; }
+  .btn { padding: 8px 20px; border-radius: 4px; font-family: 'Barlow Condensed'; font-size: 15px; font-weight: 600; letter-spacing: 1px; cursor: pointer; transition: all .2s; border: none; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3e6d25; transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .page { display: none; padding-top: 64px; min-height: 100vh; }
+  .page.active { display: block; }
+
+  #hero { position: relative; overflow: hidden; min-height: calc(100vh - 64px); display: flex; align-items: center; background: linear-gradient(135deg, #182114 0%, #1f2d1a 50%, #2a241b 100%); }
+  .hero-bg { position: absolute; inset: 0; z-index: 0; background-image: radial-gradient(ellipse 80% 50% at 75% 45%, rgba(127,178,76,0.14) 0%, transparent 70%), repeating-linear-gradient(0deg, transparent, transparent 59px, rgba(184,138,90,0.07) 60px), repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(127,178,76,0.06) 60px); }
+  .hero-content { position: relative; z-index: 1; padding: 60px 80px; max-width: 700px; }
+  .hero-tag { font-family: 'Barlow Condensed'; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+  .hero-title { font-family: 'Bebas Neue'; font-size: clamp(64px, 8vw, 120px); line-height: 0.9; color: var(--text); margin-bottom: 24px; }
+  .hero-title span { color: var(--accent); }
+  .hero-desc { font-size: 18px; color: var(--muted); max-width: 480px; line-height: 1.7; margin-bottom: 40px; }
+  .hero-actions { display: flex; gap: 16px; }
+  .hero-stats { position: absolute; right: 80px; bottom: 80px; display: flex; gap: 48px; }
+  .stat { text-align: center; }
+  .stat-num { font-family: 'Bebas Neue'; font-size: 52px; color: var(--accent); line-height: 1; }
+  .stat-label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+
+  .page-header { background-color: rgb(0, 0, 0); padding: 48px 80px 32px; border-bottom: 1px solid var(--border); }
+  .page-title { font-family: 'Bebas Neue'; font-size: 56px; letter-spacing: 2px; }
+  .page-title span { color: var(--accent); }
+  .filter-bar { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+  .filter-btn { padding: 8px 20px; border-radius: 100px; font-family: 'Barlow Condensed'; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); transition: all .2s; }
+  .filter-btn.active, .filter-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .equipment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; padding: 40px 80px; }
+
+  .equipment-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer; transition: all .3s; }
+  .equipment-card:hover { transform: translateY(-6px); border-color: var(--accent); box-shadow: 0 18px 48px rgba(75,127,47,0.18); }
+  .equipment-img-wrap { height: 210px; position: relative; overflow: hidden; background: #2f3c2a; }
+  .equipment-img-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; display: block; }
+  .equipment-card:hover .equipment-img-wrap img { transform: scale(1.07); }
+  .equipment-img-fallback { display: none; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 80px; background: linear-gradient(135deg, #2a3825, #3a4b33); }
+  .equipment-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(36,48,31,0.34) 0%, transparent 55%); pointer-events: none; }
+  .equipment-badge { position: absolute; top: 12px; right: 12px; padding: 5px 12px; border-radius: 20px; font-family: 'Barlow Condensed'; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; backdrop-filter: blur(10px); }
+  .badge-available { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+  .badge-rented { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
+  .equipment-info { padding: 20px; }
+  .equipment-brand { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+  .equipment-name { font-family: 'Barlow Condensed'; font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .equipment-specs { display: flex; gap: 16px; margin-bottom: 16px; }
+  .spec { font-size: 12px; color: var(--muted); }
+  .equipment-price-row { display: flex; align-items: center; justify-content: space-between; }
+  .equipment-price { font-family: 'Bebas Neue'; font-size: 32px; color: var(--accent); }
+  .equipment-price span { font-family: 'Barlow'; font-size: 13px; color: var(--muted); font-weight: 400; }
+  .rent-btn { padding: 10px 20px; background: var(--accent); color: #fff; border: none; border-radius: 6px; font-family: 'Barlow Condensed'; font-size: 15px; font-weight: 700; letter-spacing: 1px; cursor: pointer; transition: all .2s; }
+  .rent-btn:hover:not(:disabled) { background: #3e6d25; }
+  .rent-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(8,12,7,0.72); backdrop-filter: blur(8px); align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; max-width: 560px; width: 90%; max-height: 90vh; overflow-y: auto; }
+  .modal-header { padding: 28px 32px 20px; 
+    background-color: rgb(19, 19, 19);
+    border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-title { font-family: 'Bebas Neue'; font-size: 32px; letter-spacing: 1px; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: all .2s; }
+  .modal-close:hover { background: var(--border); color: var(--text); }
+  .modal-body { background-color: rgb(19, 19, 19);padding: 28px 32px; }
+
+  .booking-equipment-preview { display: flex; align-items: center; gap: 16px; background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 24px; border: 1px solid var(--border); }
+  .booking-equipment-thumb { width: 96px; height: 66px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+  .booking-equipment-name { font-family: 'Barlow Condensed'; font-size: 22px; font-weight: 700; }
+  .booking-equipment-brand { font-size: 12px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
+  .form-group { margin-bottom: 20px; }
+  .form-label { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 8px; display: block; }
+  .form-input, .form-select { width: 100%; padding: 12px 16px; background: rgb(68, 66, 66); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'Barlow'; font-size: 15px; transition: border-color .2s; outline: none; }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-select option { background: #273323; color: #eef5e9; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .fare-summary { background: var(--card); border-radius: 10px; padding: 20px; border: 1px solid var(--border); margin-bottom: 24px; }
+  .fare-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; color: var(--muted); }
+  .fare-row:last-child { margin-bottom: 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 17px; font-weight: 700; color: var(--text); }
+  .fare-val { color: var(--accent); font-family: 'Bebas Neue'; font-size: 28px; }
+
+  .payment-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+  .pay-method { padding: 16px; background: var(--card); border: 2px solid var(--border); border-radius: 10px; cursor: pointer; text-align: center; transition: all .2s; }
+  .pay-method.selected { border-color: var(--accent); background: rgba(75,127,47,0.12); }
+  .pay-method-icon { font-size: 28px; margin-bottom: 6px; }
+  .pay-method-name { font-family: 'Barlow Condensed'; font-size: 15px; font-weight: 700; }
+  .upi-apps { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .upi-app { padding: 8px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 100px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s; }
+  .upi-app:hover { border-color: var(--accent); color: var(--accent); }
+  .upi-app.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+  
+  .qr-container { background: #f9fff5; border-radius: 12px; padding: 16px; margin: 16px 0; text-align: center; }
+  #qrcode { display: inline-block; }
+  
+  .success-screen { text-align: center; padding: 16px 0; }
+  .success-icon { font-size: 60px; margin-bottom: 12px; }
+  .success-title { font-family: 'Bebas Neue'; font-size: 36px; color: var(--green); margin-bottom: 8px; }
+  .success-msg { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .booking-id { font-family: 'Barlow Condensed'; font-size: 18px; color: var(--accent); margin-top: 10px; letter-spacing: 2px; }
+
+  .auth-tabs { display: flex; margin-bottom: 28px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .auth-tab { flex: 1; padding: 12px; text-align: center; background: transparent; border: none; color: var(--muted); font-family: 'Barlow Condensed'; font-size: 16px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: all .2s; }
+  .auth-tab.active { background: var(--accent); color: #fff; }
+  .auth-form { display: none; }
+  .auth-form.active { display: block; }
+
+  .bookings-list { padding: 40px 80px; }
+  .booking-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; display: flex; align-items: center; gap: 20px; }
+  .booking-item-thumb { width: 100px; height: 70px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+  .booking-item-info { flex: 1; }
+  .booking-item-name { font-family: 'Barlow Condensed'; font-size: 22px; font-weight: 700; }
+  .booking-item-dates { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .booking-item-price { font-family: 'Bebas Neue'; font-size: 32px; color: var(--accent); }
+  .status-badge { padding: 4px 12px; border-radius: 100px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .status-active { background: rgba(34,197,94,0.15); color: var(--green); }
+  .status-upcoming { background: rgba(255,179,0,0.15); color: var(--accent2); }
+  .status-completed { background: rgba(100,150,255,0.15); color: #64b5ff; }
+
+  .empty-state { text-align: center; padding: 80px 40px; }
+  .empty-icon { font-size: 60px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-title { font-family: 'Bebas Neue'; font-size: 32px; color: var(--text); margin-bottom: 8px; }
+  .empty-state p { color: var(--muted); }
+
+  .toast { position: fixed; bottom: 32px; right: 32px; z-index: 500; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 16px 24px; font-size: 14px; font-weight: 600; max-width: 320px; transform: translateY(100px); opacity: 0; transition: all .3s; pointer-events: none; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--green); }
+  .toast.error { border-color: var(--red); }
+
+  .about-content { padding: 60px 80px; max-width: 900px; }
+  .about-content h2 { font-family: 'Bebas Neue'; font-size: 44px; color: var(--accent); margin-bottom: 12px; margin-top: 32px; }
+  .about-content p { color: var(--muted); line-height: 1.8; margin-bottom: 8px; font-size: 16px; }
+
+  @media (max-width: 768px) {
+    nav { padding: 0 16px; } .nav-links { display: none; }
+    .hero-content { padding: 40px 20px; } .hero-stats { right: 20px; bottom: 40px; gap: 20px; } .stat-num { font-size: 36px; }
+    .page-header { padding: 28px 20px 20px; } .equipment-grid { padding: 20px; grid-template-columns: 1fr; }
+    .bookings-list { padding: 20px; } .about-content { padding: 40px 20px; }
+    .form-row { grid-template-columns: 1fr; } .booking-item { flex-wrap: wrap; }
+    .modal { max-width: 95vw; }
+  }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+  .fade-up { animation: fadeUp 0.45s ease forwards; }
+  @keyframes pulseDot { 0%,100%{opacity:1;}50%{opacity:0.4;} }
+  .live-dot { width:8px; height:8px; border-radius:50%; background:var(--green); display:inline-block; animation:pulseDot 2s infinite; margin-right:6px; vertical-align:middle; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo" onclick="showPage('home')">Agri<span>Rent</span></div>
+  <ul class="nav-links">
+    <li><a onclick="showPage('home')" id="nav-home" class="active">Home</a></li>
+    <li><a onclick="showPage('equipment')" id="nav-equipment">Browse Equipment</a></li>
+    <li><a onclick="showPage('bookings')" id="nav-bookings">My Bookings</a></li>
+    <li><a onclick="showPage('about')" id="nav-about">About</a></li>
+  </ul>
+  <div class="nav-actions">
+    <button class="btn btn-ghost" onclick="openAuth('login')" id="loginBtn">Login</button>
+    <button class="btn btn-primary" onclick="openAuth('signup')" id="signupBtn">Sign Up</button>
+    <div id="userInfo" style="display:none;align-items:center;gap:12px;">
+      <span style="font-size:13px;color:var(--muted);" id="userGreeting"></span>
+      <button class="btn btn-ghost" onclick="logout()">Logout</button>
+    </div>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <section id="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-content fade-up">
+      <p class="hero-tag">India's Trusted Farm Equipment Rental Platform</p>
+      <h1 class="hero-title">RENT<br><span>SMART</span><br>HARVEST MORE</h1>
+      <p class="hero-desc">From tractors and rotavators to harvesters and seed drills - rent reliable farm equipment across India starting at just INR 699/day.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" style="padding:14px 32px;font-size:17px;" onclick="showPage('equipment')">Browse All Equipment</button>
+        <button class="btn btn-ghost" style="padding:14px 32px;font-size:17px;" onclick="showPage('about')">How it Works</button>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">12+</div><div class="stat-label">Equipment</div></div>
+      <div class="stat"><div class="stat-num">INR 699</div><div class="stat-label">Starts/Day</div></div>
+      <div class="stat"><div class="stat-num">24/7</div><div class="stat-label">Support</div></div>
+    </div>
+  </section>
+</div>
+
+<!-- EQUIPMENT -->
+<div class="page" id="page-equipment">
+  <div class="page-header">
+    <h1 class="page-title">Our <span>Machinery</span></h1>
+    <p style="color:var(--muted);margin-top:8px;font-size:14px;"><span class="live-dot"></span>Live availability - Updated in real-time</p>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterEquipment('all',this)">All Equipment</button>
+      <button class="filter-btn" onclick="filterEquipment('budget',this)">Light Duty (<=INR 1200)</button>
+      <button class="filter-btn" onclick="filterEquipment('mid',this)">Field Work</button>
+      <button class="filter-btn" onclick="filterEquipment('premium',this)">Heavy Duty</button>
+      <button class="filter-btn" onclick="filterEquipment('available',this)">Available Now</button>
+    </div>
+  </div>
+  <div class="equipment-grid" id="equipmentGrid"></div>
+</div>
+
+<!-- BOOKINGS -->
+<div class="page" id="page-bookings">
+  <div class="page-header"><h1 class="page-title">My <span>Bookings</span></h1></div>
+  <div class="bookings-list" id="bookingsList"></div>
+</div>
+
+<!-- ABOUT -->
+<div class="page" id="page-about">
+  <div class="about-content">
+    <h2>How AgriRent Works</h2>
+    <p>AgriRent helps farmers and contractors rent modern farm machinery on demand. We offer a curated catalog of essential equipment at fair and transparent daily rates.</p>
+    <h2>Pricing Logic</h2>
+    <p>Simple rule: larger and higher-capacity machines cost more per day. Small implements start near INR 699/day while heavy harvest machines are priced higher. Pricing includes GST and a fully refundable INR 500 security deposit.</p>
+    <h2>UPI Payments</h2>
+    <p>Pay instantly via Google Pay, PhonePe, Paytm, BHIM UPI, or any UPI-enabled app. Scan our QR code with your phone camera and complete payment securely. Card payments also accepted.</p>
+    <h2>Live Availability</h2>
+    <p>All equipment shows real-time availability. Green badge = Ready for dispatch. Red badge = Currently rented out. Browse alternatives or check back soon!</p>
+    <h2>Secure Payments</h2>
+    <p>We use industry-standard encryption for all transactions. Your payment data is protected with bank-level security. All transactions are verified through a QR-based payment gateway.</p>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Join <span style="color:var(--accent)">AgriRent</span></div>
+      <button class="modal-close" onclick="closeModal('authModal')">X</button>
+    </div>
+    <div class="modal-body">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="loginTab" onclick="switchAuthTab('login')">Login</button>
+        <button class="auth-tab" id="signupTab" onclick="switchAuthTab('signup')">Sign Up</button>
+      </div>
+      <div class="auth-form active" id="loginForm">
+        <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" id="loginEmail" placeholder="you@example.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-input" id="loginPass" placeholder="********" autocomplete="new-password"></div>
+        <button class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;" onclick="doLogin()">Login -></button>
+        <p style="text-align:center;margin-top:16px;color:var(--muted);font-size:13px;">No account? <a style="color:var(--accent);cursor:pointer;" onclick="switchAuthTab('signup')">Sign up free</a></p>
+      </div>
+      <div class="auth-form" id="signupForm">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">First Name</label><input type="text" class="form-input" id="signupFirst" placeholder="Rahul"></div>
+          <div class="form-group"><label class="form-label">Last Name</label><input type="text" class="form-input" id="signupLast" placeholder="Sharma"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" id="signupEmail" placeholder="you@example.com"></div>
+        <div class="form-group"><label class="form-label">Phone</label><input type="tel" class="form-input" id="signupPhone" placeholder="+91 9XXXXXXXXX"></div>
+        <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-input" id="signupPass" placeholder="Create a strong password"></div>
+        <button class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;" onclick="doSignup()">Create Account -></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING MODAL -->
+<div class="modal-overlay" id="bookingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="bookingModalTitle">Book Equipment</div>
+      <button class="modal-close" onclick="closeModal('bookingModal')">X</button>
+    </div>
+    <div class="modal-body" id="bookingModalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// FARM EQUIPMENT CATALOG - curated agriculture equipment images and metadata
+// ============================================================
+const EQUIPMENT = [
+  { id:1, brand:'John Deere', name:'Tractor 5045D', img:'https://assets.tractorjunction.com/tractor-junction/assets/images/upload/5045-d-1632220800.webp?width=538&height=320', fallback:'TRACTOR', cc:45, type:'Tractor', price:1299, available:true },
+  { id:2, brand:'Mahindra', name:'Tractor 575 DI', img:'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSJTVEFC1PlOsw7kcu9TOGSUT1NlA64UhYxeA&s', fallback:'TRACTOR', cc:47, type:'Tractor', price:1499, available:true },
+  { id:3, brand:'Sonalika', name:'Rotavator Pro 6ft', img:'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxIREhMSEhIVFhUXFRYXGBUXGRYXFxkaGBcWGBoYFRYYHygiGBolGxcYITEhJSkrLi4uGB8zODMtNygtLisBCgoKDg0OGxAQGy0lHyUuLjU1KzgtNS83LS03NS4tMC81LS0tLS0tLy0vLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAMYA/wMBIgACEQEDEQH/xAAcAAEAAgMBAQEAAAAAAAAAAAAABQYDBAcBAgj/xAA8EAABAwIEBAMGBAQGAwEAAAABAAIRAwQFEiExBkFRYSJxgRMykaGxwSNC0fAUUmLhBxUzcqLxgpKyJP/EABoBAQADAQEBAAAAAAAAAAAAAAACAwQFAQb/xAAtEQACAgEEAQIEBgMBAAAAAAAAAQIDEQQSITFBEyIFUYGhIzIzYXGxkcHwFP/aAAwDAQACEQMRAD8A7iiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIhQHw50LwP5SqzxlReRTfJ9k0+PLuOjo5j6KvWOLua8VATnzeJpBIc0zIJ5QYWK3WKue2S+psr0jshui/odKC9WpYXrarA9p0PyPQraWuMlJZRkaaeGeoiKR4EREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREBjqsBBBEg6EdQudcR4QbWoHMPgcTlnl1ae3T+y6Qqpx+AabB/UsWurjKpt+DboLJRuSXTILB8ZNLVrmgOMEOOhIj4HXddCtbgPa1zSCCJkaj4rl1zYvaynOuYZx5OAifgpbhPGDS8Jk0z/xPUfcLFpNT6T9ORt1ml9RerA6CvVio1Q4Aggg7ELKuynk4oREXoCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgPlyo/F1Y1q7KDeoHqSrnd1wxjnHkCVSuFaJr3L67tmyfV2g+UrFqve41rybdItila/C+5K4/ZhjKUbNaGfAafdQuDYeKjqzGmHiHDo4HcHpy1VxxehnpOHQSPRVDD6/s7ik/kTkd5O2+cLLqK4xuWemX6ayUqZJdo2La7q2zi0gjqw7eY/UK04diTKwlp15tO4S+sWVmw4eR5jyKq19YVLd2YExyeNP/bp9FZi3TPjmP9FWa9R3xL+y7Ar1V7CsfDobV0dtm5Hz6FT7XLdVdGxZiZLKpVvEkfSIitKwiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIDwlJUdjWJChTLjvsB1KrlvxC/f2oM8iBA8oWe3Uwre1mirTWWR3RRdJSVSavFbnu9kxzQ8anTQDrr5hb9pjz2iH5XnqDl+SgtZW3gnLRWpZwffGt9ko5Bu8x6LQt7N9HDzUZpU/1Y11A5af06qLxy9/iLhrSNBAga9z8lN4zihfR9nRaWzoSY0bGoEczss0boO2VjfXCNE6JxpjWl3yyyWlwKlNrxs5oPxCouN0C01GjdpkemoW3w1eOt2v9q45AAGsknKBJJk8l84nfNrvzsa4SIOYRMcwPVeaqyFkE12e6SudVrTXBN8P8QU69EOcQ14gOaTzjlPIrYtcXpVZDhl3EPgSB691Sm0Wt0aADz0/cr7r2rHiXTAnqPooR108JYLJ6CvLaeCcxPBhBqUCC3m2RH/gfstfCcdNLR5JZt3b++igTcVGNDaTXezBJjeZ3gErSN77UBwbDh7zdpjTynus8rkp761hmiGlco7LHlfdHW6NYOALTIIkEbFZVz3hjHTSLWOM0nHn+U9fjuFfmvldjT3q6OUcfU6eVE9r6MiLxeytBnCIiAwXl02k0veYA+6+6NUOAIMg81H8R0i+3qBpIdlJaQYMjaDy6eqgMN4mFGjTY9pc5rYc6dyOh5lVWXQr/ADMtrpnZ+VZLmihLXiOnUyZGudmdl0GzuhHzkKaaVKFkZ/lZCUJReJI9REUyIREQBERAF8vX0vHBARj8dtmyDXpiCQfENxoR8VrVeKrQbV2OdrDGuBcY1gBQHFXBlgyjXri3b7SC6ZcfETJMExuVz3DmUW1AcjWkTBAG8LBfqJ1vB0dNo4XLcmy4cUYobotIBa1oMDcyeagaLWMe0jNlBEtJOsbiZ0lTtKpbEAFwPcyCvTZW4l+YR/uBC5M3KUtzfJ2a1CuGzDwQN8/PUL6ZLAdm6Oj5r6pVajfedI7DKfqVu3NzQZ7jNeTjp8Bufgvu2uy4SSQ2WgTrJ2ICi+y5529cGlc1Syq9w3DnLdwu7r1qjabCJOxJIGgnXRfNO0e97nZCB4jPM6rHcWVQH3XfNe4cecFbmpcdMy4uHUawFdzgA0ugEFriDPISfJYLfiF1V7fw3AEHxHbQEpSsKhMRA67+ijbejci7I9m8UnNguI8Mhm4PnoveZZwRW2OFJ5ZYbS4zyYhfFzdQCxp1EAnfQx17LDbNLCWggkidxpuPrK1KeF1JeS9zi/c+EfBQaaWH2T9jeV0WU3VMsGUEwBP7Cj2XTazi0yxrRrILZJPffb5qHNpkY8io6RESRoQQeXYEeqi2UK7A5zHPcSZ1BIA3Jk8uykpbkVxgolwZYUtSHb67lTVlidak0Ma5pA2zanymVz+wuKrmy4yZ3AW025qD9lSja4P2ns9OrV7joLcfrc2MPkSFkHEDyILA08vFPygKBtcEqOpsqfxNNuZodldpEiY3Vb4jxD2WdjsxLS3VjzDpnUdlrd98Vyc9aaibxH/ZeW8S1c3uAsmCdZPUhSDeJ6PMPHm39Fzmy4hDWsZmjQAAz8yfqt8Y1rrCrjrbI9ssl8Prl0vuWbiLFRVY1tJx8R1kEfJaDKLWMJPILSpVS57CB+WfKe3wW5i74px1I+Wqqssdjc5Eq6lXiuJHUMUr03h7KAyNdO4A6E+cLo+H3LatNr27OE/2XMby8gAAwANuqunBNfNbwfyuI+MH7rVoL8z2Gb4hptsPU85LGi8C9XYOQEREAREQBERAQHG5/wDx1e4aP+QXIa9vzXXOOBNo8d2//QXH7y9kCAQ3M5rnHT3TGnY9VydXGU70kdnQWRrolJ/MwOr1BsTGyy0cSIADxPjB2GvbzWJ96xxDRsBsNh5fqtdzm1szGyS3WdgDtv6qudOLNmOPmaY6zNe7jPyJW4rlztz+UAHbbXTmSVsW9/UgBoBDGucescyPitGjaBsEEnKfePPTSJ2E/RRn+aXQuH0mFrmkAQ5oENj+YRoJVfpRnJqL6JrVuME7EW2nxOIaSQByMupn4/Zb1vj4OxJ8i14+Yn5qi3LPCBEAaR8lkwazp5nOLNREHl/2tXoSjXmEn/Bh/wDTXKzE4L+TobMaYdyB5tPWdwSvLjE2BpcXNy8g2d9+fLmub3NSqx5/FjXTxHmeikP8xDGsFR4eWuJ056g6jkqrarFhPn6FtLom93Kx+5Zi8iYaBO5jUnv3Wzay+SdABGkz+/JVv/MWVnAgyYgTII1LjAjUn7LapXdTRjHb6ieZ3+ywyTT5OpFRlH24Jmnw8CHF5nM4uA1GWdY0OqyHAhtmf6OP3UPT4mc12Qv8QJBDhzGh1W3R4pBMTTJG4Bg/BTa/ZlPv8NG82xbSaGCeZ76rXr2h7/NfTcaYX5nNO0CNeZ1W/TxqieZHmFDan5H4kfBDfwTjqBKx3ttUe6fYloAAkwZjtyVkZeUnbOafgtioxuTMHgnoDsvVXldkZXNNZRQ69g9zpykknmB+wFtsw5x97wt5kz8upWX+MqH87vit+tVdDQZcYHPmdZMqvJoaaN7DoLnRyyt56Af9BMeqatb2n4rJh4hre5J+32WlitSaru2nwU28RM0Vmz+Cv1L2nmDizWQNTGp005K78KYrSoe0bVeGgwQTtImfsuXUuGrrwOdECtnLi4nw+GBt2OndWm792VqtlXTOMqjJRXbfCcbsnX6NUOAc0yCJB7FZFo4SR7Gl/sb9At0FduLykziSWHg9REUjwIiIAvCvUQEFi7gLij7X/TIIE7e0O2b0kDzVP4z4VawF7W5qLvebr4D2PTvyXQcSsm1mFjhofl3Cr7Lm4tJZVYa1LYPGrgOh/mHnr5rFfWm+f8/I2aexx5j9V80cXq2RpF4B30BAkx1j5L3BmkQ1ojeT1d/YFdNxmyw251ZUFB43JaWsMjZwMDTzHquZXtUUbhzab2vax0B7dA8RBj9VCMLWmnznyWTnU2sZWPBKXVwGtBOu23PyXgrUnAljCHODQSeQadIjeZO/ZaF441R+C1zg1skAS7voJ0HVR1hclznb6EFo7RH781RHS7K3LyXvUbrFHwWqjhjarIDhnIMD02Wo2m9lECDmdJHIASR01Ok+oWk6+fTc0tPopGveBzhm3AGk6DwiYCrqd1VbfgstjVZNLyVrE7eow/iAgkSJ+y+beq5xBfqAAAIiQO43Vnxm7pXFMsPheNWuI59CehURWtWtFIzq5jSR0MAx81ro1SnDM+zJdpXCeIcok8OzFohvuknSAdeU89ErX9fOPZQSZhsSWiYAnfnuto1W0qekLVw3M4OeDDnO0PMBsGR0kx8EnTF+6PJKFzT2y4MNOkXPL3EZnB0wNBJ1iecqCucLLKgqPJcHF3vbyNp5K1i0LZMj1+5Wld2xq+FoBcdARrqT1VMLJVWYkuC+yuNteYy5IfCGEPHicAASYJifILYuLy4aSWkxpoQD/wBKYdaspAMaQRocw1J84WvcMadCem/ONhqvJ3V+p7kShVaqfbIxUsXcGtLwJPKD8VMYfeAlvigyJGojzKgbxpfUDW6kgARqOcwrDg+GCs4+1BysaAWyRr10gxuvbaaY9rsVam+zz19z4/imD8zfiFLXNcAxrPLTtvKhb/CaTHuyDKBpqSfrspao7Z3JwdBGu2my5s4xX5OTqwlKWN5M2VWGt1nQKNrOlzj3P1W1ZPlo0/fVadYanzKrm3gjXFKTMt9dwIB0AiFoXmtMg8wvl1EGoDGsSJJ+iX1SGjuQNEcZZTZZBxw0jJg+L1KBEVHAdeR7kLo2CY82r4HEZuRHuu7hckD9vUfdSOB3vs3Bh0BPhP8AK7p5FbKNRKp/sY9Xo42rK7Ozgr1R2C3vtqYcdxo7zCkV3oSUkmj5uUXF4YREUiIREQHkLwhfSICpcZ8NPuQHUQ3NlLXA+GRy9d1zOn/h3iJmaIAB/nplxE65Rm1MciQu8ryF5g9yc5w6taYfRq23sa4zsIdVc0B75bBMGIA1AAkdyuOsp5DoTPXYr9LYzglK6AD5BEw4aET9lUqP+FVsKpqVKtR7Zn2ejR5OcNSPKEaPUzn2C8K3t41twxgezNlkuaHHLA0Djty9FE3/ALSjWq0qrS1zXGQdx0jsRGy7liWG1LYe0sm02wAHUgxsEDmIAJPaf78h44xG5uK347Yy6Na1hb9dT6qEq4tYZKM2nkg6+Icm76bhbrqpytY7WoANREFvl15eil6vAlVtg2u8NbXfVZlZUe2nFPK7TxkDO4wYOsAd1YcFwi2t7avc31s19RvhpB8OzeAQGAEgy4nXl6Kl6WDjhIuWrsUstlAfVLgAToeuyslCn7ClSdUaWio0ubzkTE6cjuOyrFpZ1K9VlJohz36N/KNztzAE+iz2+IXVWo6o95qEwIOsToAxv5RrAAEKMKZ1x9rJ2XRslmSNzFMSnRuywcPP/HEuyjK+TrHunUx039FmxbDaloKRuKTmio0kNdEmDB0BJbuN1tYDw+6taV7xjnTSeWezDc2ZpaJ1nQgOnbkpc2RcZIjmNclKLM+GXNLOQ8dgeUzv8FOPtbd2jiAT1VYwWkH1BOw1XzxNcTUy8gs9nw+L5izVD4jNcSRL1cHp0XVH5wGuaAyJOupcNNtm/FSfDDjlqPOpcRq6eQH6wqxhNYOoOD3mWuOUamZDYHYaFWHhe4nMyNhPxKx274PD8GupQnHKMeJvJe+GjQn3Z+5Wu0sysyzP5gRsZ5dVINvGU3VGmPETy80wyypgE1zEgwOg5eqzRTk9q8m1yVa3PpG1Yk5WrTuKwL3iQ0NIBJPXXbpqsdncBtV1MOzidHDVe3uHU3VHOcMxMbzA8gpVelGTVv8AzK7fUks1PswGoyc5qzvq0E8tI+XksYuC6CGZ2AidQDGXU6d4UhWw+jS2HiiY3A+Oy0a7XufSbTOUuJh0wAdInsrfVrc8JFLpu27t30I6uRmOWY3bO+h2MdoWRSN3w3fN8TqOcTOZmvr4SVHVKbmGHNLexBBHZV2VyXaNlN0JLCZfeDcV1AJ0f4T2cP1+4V6aVxPDL4Unanwnft3XTcBxoPAY93i5Hk716rfodQktkjjfEtK1LfEsIReNK9XVOSEREAREQBERAEREAXyWr6RAYbq1ZUaWPaHNcILXAEEdwVWHf4e2YJNIPpzya6W+gdMK2ogK3gPCNG1qGr79SCA4gDKDvA6nqubVeG7myu3PFB7qTawqMcwZgWtqBwGmxjSDC7avIQHKOKKN9dXJL7Gp7NoysjK7SdyQYklZuJcMfZYSKbfBnrB1aP6ho2Ry8LQV1HKo/HsLbdW9Wg7Z7SJ6HdrvQwfReHuTi3AmBOuriBVyMaMzy0jMR0aDM+caKK4tLGXlanSJcxr8oJMkkAA7DXxSpHC8Eq2l5SbeW7xSL8jj4g0h2gcHt5TB3XYsN4TsaDg+lbUw4HRxGZw7hzpITBJs5w/gx9ja/wAU+t4ixpNLLGVzm7Zp3Enko7gSoXVKsmYa35k/or//AIrMqGymmJAqDOP6SC2fiQqLwHavb7V7mwDlaJImRJ23jUarLqopVt4NOkm3Ylk1MWvX07hmUxqdRvq6I8lK1r8UgH1mEhxhxEEDvHMHZRmJYBdXVTNQoue0SCRAAMkxqe4W7c4Vc2tJguqRaHSCZa5oPKY2K5k6PwozSOtC9etKts3HMp5ppNyjtzX09xJmdVpWlz+V2/I8j5LeK50m88nRiklgxXOd5nTXv06KMvPaiq2KZLMu4jef009VKuleSvVLDPduUXrgjEPa0Mp0cw5Y7fl/T0Vgq27XiHNBHQgH6rmOC0KtWqGUnEEQXOBPhHUx9F0+iwgAEzAGvXuvoNFY7K/cuvufM6+lVWva+/sRF3wnaVN6LQerZb9FoDg5lPSlVcBya6HAeREEBWteQtEtPXLtGeOotXUmRuCWtWkHNqODhpl1JgazupNeQvVZGO1YRVKTk8sIiKR4EREAREQBERAEREAREQBERAEREB8uaCvQF6iAw3du2oxzHgOa4FpB2IO4VAusGNlULRLmPIykbgCT4/LQT3XRVVeJ3lzwIIyg6nYzGyzav9JmnSfqocAD8GoetV30arDfWbKzHU6jQ5pEEHZV/gWW0nsIgh5PoYjX0VpXumS9FI81T/Gk18zmGOcC1aUmhNWnuGExUZ/tJ0cPgfNV1769Hwva4xycC1w+I1+S7gQvh9FrtwD5iVnt+Hwk8x4NNPxKyCxLk4oMQJ2pu/4/qpjC8Au7kjw+xZ/O7f0aunssqYMhjQezQFmyKuHwyKeZPJZZ8Vm1iCwRWAYDStGwwEuPvPOrneZ6dlLrwBerpRiorCOZKTk8vsIiKREIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAvlzAdwvpEB8tYBsF9IiAIiIAiIgCIiAIiIAiIgCIiA8hIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREAhIREB6iIgP/Z', fallback:'GEAR', cc:35, type:'Rotavator', price:999, available:true },
+  { id:4, brand:'Kubota', name:'Mini Harvester H120', img:'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxMTEhUTExMWFhUXGRsaGBgYGB4bIBsdHx0aHRsgHx0iICggGyAmIh0YITEiJSktLi4uGB8zODMsNygtLisBCgoKDg0OGhAQGy0lHyUtLS0tLy0tLS0tLS4tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIALcBEwMBIgACEQEDEQH/xAAcAAACAwEBAQEAAAAAAAAAAAAEBQIDBgABBwj/xABGEAACAQIEAwYCBwYEBAUFAAABAhEDIQAEEjEFQVEGEyJhcYEykRRCobHB0fAHI1KS4fEVM2JyQ4LC0lNzorLiJDRj4/L/xAAaAQADAQEBAQAAAAAAAAAAAAAAAQIDBAUG/8QALREAAgICAQQBAgYBBQAAAAAAAAECEQMSIQQTMVFBImEUIzJxgaEzBZGxwfD/2gAMAwEAAhEDEQA/AFVPgtZ2KpSZysE6TIAvz+fyOBKuWKkqyMCDB3xoqD5U7pUU/wDnf/GMc9TKj6tf2qgz9mOTZe0JwZmCg6N+vbDHgvCxWeHYosHxG14sJMb++D2zOVB2rg/+Yv8A24acE7QZajqKiqQ0fEwYAgnaw64uLTfIu2ZfitDSwBkfu6XPpSp9Pv23wMji12+eNVxHOJUrvUHeBWCxoZVuJmQQeRF8QoZhEZWOoqGBIYq0gcj4RiJS+ofaF2XSKGZDFgQ1IGdx4m/LFvD+FtmKSLTJ8LVSTImAtLa07kDDE8RoSwKtpd1Z5gkmSd4vBJxPIcUooCFV1+K8gAzpsdIB+quNLXsO2xHxKnHfXP8AnKPktT88LQBI8RE/rrjVtxdFV2o0gXZg2moFZTMzchot0GPU7U1aa+FKKE7haSX+Sj0wm1fkntsX56izdyiyWdngDnOgAb4B4hkalJ1p1RpqPspuWkwIF5uCMFNxXxI6fECzSd1OokQNrW+WCc5n+8cVarS6RoaACIaREDzOE5x+R6MCqcLqJpFQ6AwkByVMeQjEv8NDHwRUIBLG1gPctA6kAYM4vxUZrT3pRtGxiN9xYfZgXLDuyzU7F1KEDmGiRt5YW0TVRVcgb0qJMHS24NiYixkkfdOPK+Woq1xTMTdRbc+U44ZYrIQBQbm+K62WkW8R3xO6+CNPQTleIUqRJpgqSIkMdt/4PTBC9p62lqYqHQbEcoO4+HCscLqt8Kkjyx5V4bUWAw0+oP5Xw97+Q0lXgOTjjrCqxAAsAYA9LeePf8bqER3jg+vLC2jkiTvEeRwwSloEKpP24W//AKyNSFMtB0/h95GJvmnFyyg2+qDsABbTfYD2wLVeq1oK+QGAjRYnYn2wbP2GrGo4jYjUDO/gHtuMTXiIuNSyY3VbxMcvM/PCjumJ+FvtH4Y8bKvvDfI4L+4UaNKVQjvAiMu06EI5YHOYpzBp0Cw//Es9MJVouhnSYFwLxbaYM4dZZ6LayKJWoeTliNuRJmOcH7MP+QUWGZ80+9eaVMkMRsRsY5HAhpUDM0Kd94Y3tbng/O5eg1VyVGrvH6kG5iPFis5GiRIAmDYho+xv1GJt+x6MEbJ5UTFDSOcEG3oV9fnif0HLHbUPZcX0cosEGwYz4QeQMXJ25+2IVMgNkdQPOftJ54E37DRlQ4ZlgP8AMjfdB+eO+gUP/EHOP3fni7KcPCeOo+puS8vXzODWzEzO2/ntEeW4wnIbx+wClQpAwKgF5nuzv6YoeozG5HM7KL+sWvgs1Qx+AARFhtI325bzhZVQbupZRIMHSRte24/PDjKXw6E4MaVKKydNZIm00/6Y7AP0ej/C/wDPjsVu/f8AYtBTTqMeUDEK2d0EThn/AIVUjpabYg/CREk79MZbo2bEedzMgzYf2wmzGeZYg8ueNhmeBK06i0GNsKc12YRjZiBE7Tf78awnBeRWLMnx9h8Rw8ocXQi59uuFi9l+Us3kF+XPBGV7FZgydLQN5gcx1NrHDfbfhjVvwMafEKZxXW4keR/DA1Ps1X30OVjVqVkIiJDTO0Xwx4B2Sq5toUMiidVRoi0SAN29JxKxKTpDlso7PwKl43BuSR64hU40HnlbGs4x+zyhTCt9IeGIHiCjc3iNvT7ceUOwmWS71ajdQIX8CcVmhHDSmV0kJdUm8XNGIHEyATOLV4hWqEBUZjyCqTPsN8arg65ZM1Vy4oBKi3pOXLalIA5k332xqeG9q8plwaeznSECpraLyI67XPTEKcdlGv5Or8FJY3O/HwYrhfAM8Trag6pzLkKPkTP2Y0a8FqSA7BZEix5dCQAcM8x23rMYpU28MgmqI3C7AMf4T1+I4ScRzmcruHbuxpEL8QEHkIWPn0xrJYkn8v4/cjHjja3pL97YzXhNBR4nZzvvH/tjHfS8tSuAi+dp+e+EVbg2beJdQJvD/wD68Vr2QrNBKgC/1mk9Pq3xwLHkfmVfsd/4vpsf6IN/0aVc339FjSgrDKCOsf1GM1xXjeaKprdSiWEaRBPpvy3xpOzfCe5VKTADxEkX5m2Fuc4Elat3DlgklvBE29dvXHRjw6K9mzmy9c8i11SMseNPMCD6Yme0Onffph1m+wWlv3MsI+uSt/YQeXT8cRXsI9v3adLu3z2xX0nBUvk7hPHwwCsNQ6ScHU+IUh9RR6teZ/XLEuGdmM3Qk06lNesTfDulls7Ed4L85FvvxlKKHTExqUQZgyf9X9cXUs3TgkyAP9QMnpjQUzm1CgqHOxJYCf64uXOVhY0G35EHC0+5dP2ZheIUDpmJidxyx5XzFIWE7/FAiPWMak51tmov/Jyxx4mn1ka20qcGn3FqZbM1ctFnjlIK/lgYvQAMVp/l8/17jG0pcSonYx5kfmBi5M5SM+JT5yPxwdv7sdGITuYE1bkTytPLflj1qtID/NU9BztvzxuFzKciLdIOIlqR5Lfqow+39woxVJ00iSniJFxBHmYYRiemlBJdL+oj5nG1FFOi/wAuPWprsQpHmMCg/Y0jDTSuA1MxGx39ueIPQCxLoD1mfwxumyqGZRD/AMo/LHlXKI12pofUA/hh6P2KjCVNzBU+Y2OOxvPodP8A8JP5Vx2H22FHype1FZqvipsqEiF7uLdD9ow64xxKmg/dozciAGtz5fF7Y0aCiSJprYTteTY/fib0qZiwI5auXl1xj3ccvgephxmXM2kiLKCen5/Zi9M6+oItM+ZII62v6cvTG1FIARCxtb+1oAx4KKc133H6OL2TEoASZQrS7xKfeNE2jpNp5/qMY/O5iq5cVqJpPpNQv3jfCCLQIF5F8fSBXVVgKsdIxj85xfW+lkQ6g3/DBEDkTGMpNQd/J7nR9O9XFrgy3BuM0jRqlgQAyKTqawcQQDyA0k+5xsOyWbzKMVCfuFc02YggiWgMp+tB1Ta8kzY4L4Lw0OjO606dJCJ00kljewtGxN4O+HWbomtltWXXxUqodkW7OArK0dSCxI6x547cUZS/OicPWzjGP4adP3XwBds+FvUowNErcGW89hyPLC/KcDSpSpuz1KmpQxOopMgEmFi2/M4TdpuI5oIKoq11pBjc+HUxgqoU3Kr5/jGJdk+1lapUWjW0lX8IMaSvTaAelxzxt1UZdTiU4pfT7/6PJ6VT6SUoqXD9B/Fuy1CF8Cku4UEDxAG9mJmfPBHCeBDLqVoKsSWM87H+3zwx4+5XuNrVV5XiRbBPEs33RCoAWgk6iVGkGNwCZJZQBHM7Y8iGTJ4R6mVXjh55v/kVVAykGwMeW2/52x2QzbVCdGlyt20iYE+XLGfrLVrZrMa6rrTpFaYWm0DXpDPPWCYnzx6Oz9E7mqev75+nrjtikv1v/YylDGuI39zV06tbnTMbjSv5csEVKbKrOyQACxJMwIJNieg2Hyxi37M0OlSOnev/AN2FXaTI0KFHXT1ioxCrNRzfmYJuANX2YaWNuuSdV8H0DKcQpOw03mYYTFuUwPtxf3oncze/p54+R9iKNavmqdMVKmmdbDUSIFzz9B74+onhZBtU2IgRO/pz2GM8jjB1YZYa1QwauAJJF46XJx79JG0jC2pw9uZBG/3/ANcB11ZRMHTJE+04jZGTb+TQrWxIVZO2EdPMsVLaSI/sPlbFC8SPS3uOQOC7E2aHvfX5fjiXfdWj3OEdPiYMnfeL7Y9XiKiZIkDph2x7Ied4Oo+Y+/EjXaN59P6Yz54og5i/32tGLBnxO4g88NSC0OjW6x7g/jiGhDulMn/aBgGnmxBNx6ne/t9mPXzkLJn0n++GO0GNlaZ/4a39PzxFuH0T9QiOhNvtwGmfVp3+QPr+WLDnYJBgQP4b/fgCyf8AhNL/AFD/AJj+WPVysCFqv9kn1NjiCZ4ExNuskf2/pi36QP0RgsZFaLif3re4B/HEXpVogVF2/h+RFsXrVsJHtb88cKgj+mGmAIKVf+Ify/0x2CGrjr9+OwcALoBS0at557z9k4nSG/mYA9Dt+eAFcFTLQAdv93hPvf7MEUGB8TCIuR1nce0A+5x5SY7CTmSm52A2vc298WrndI8QnbyPrgWjV1ANYCR4tpFxIB2m49x1sJmK5NjbYkH3/rircVwdPSY980UxnXzVMqzDUDBtvyxkxufXDvJ0KlQmmiySLRHKOseeKc3k6GXKrm6rUqjyQugNIBiQQb8sXHHkzeD6GOfD01qbHuT/APsUAtdpmwksdzykTfkYxm+zfE3FQIjFGIcEDcMD8PQfAR6Ye5rNIMhNIF1KsnSfE0EzsZ398fNuyfEe7zKO82qHVPnKyfSflOPqcEKxRi/R8V1M1PNKS9jrts7tq7ysWCuPDFiQoBY8t5sIEHnBw+znBVCd+AqkXLqALi5f0ABiNyBymV/EVpTUp1NMxqTWJFW/h5/EJcGDaQb4acEzZq5Ne8jwA7ep0x6C074c5wgqfBGPHPI7j8BWSywdVr1fG7APBqGFJuoCzFgRyk88D8brq2YogSCuqpUIYx3aSRqGxBbTv+OMg3HsqirPfu4+LSVAFza97W+WF2Z7QqGZ0DgVQqaSQSFBDH1mI98eU8ONSuLPWSyWpTqv3H+X4gADFKqSzMx8PMknr5x7Y8zPaFKRQPSqguYWVFztG/njPL2iUEkK9/MfkcQq8bDR4GMXEhTB6jw2xXbVg4Wr8GtPFDzo1R6hf+7GH7X8RNWtoEqKalYO+o/ETFuQwTX49UIg6vKf7YzgQ6tTcyTfmTc4UcaTsbhTR9M/ZPw0hateLEd2pjp4m/6fljdrQAIMC+5HQCw8+nvhd2Yp0qeWpItRTpUaipkFjdvW5OG1Jgbi4sLe2PPywk5NmWSVvgnVogrAEk2/mgE/KcBrSUhQR4ZusW3P69sHWP3/AK9fxxRXEsCPl5EDf5k++MWmnRmQzwUAgKCDYDaeg+z1vgP6CtRUUidz4beVyPQzhnUpg3ImNvK35E4hlfABMDkv3/eMFsKEj9n6bXDabmD1GwG/L05eeLV4JT5T0M7CIJPny+3DcHwRaSGsOUgx+GOW9gLyY52MfaRh9xk6R9GYzPAQJYsBMwDblMTNup98Drw+qEBAtEjl0j9HGmqUVcgOAwJYmdpHLr1/lxNQTAJF7t5QBA2tEYtZOBOCZjq2TroAfFsJ9yBA6Y8FSt9YWJ5/PbnYY2ji6lybHYczMT9u3niFOmSx1KPDKqZv4on06T5HFLKLt/cyOZqvEMDFrf38zGIszW1EiPbYH57Y1eibFZM2tEm8RzgXv5YX8QyIbw6WLRAPlc9Oe3vh90XbYop5m/xbQR/bpv54b0K42LLMTEYvynAVUD6pJueoDAAeVl/9WBanBRI8YkAza24v6Db54pZPYJSLqRk2+Y9T88WU2W8+o3wE+QraPDGzFrzFrCedx9vpgbiFKsrqon4iPZZE+9zONFNDtocwOp/mx2M82eqzYmOWOwt0T3C3utZI2uF2N9hufbHamZRBaQSLc98EJVBJE7AfMi34DEMvTN7yd7+ht6W/DGLw0a6EalQoqkRIht9/L0viD5sh5OsUhOplUNzWIUgz8uvM4tztOWkg643+XQ+fvbEESF33nl+XtiIt4p7VZv0uJzyqN0aHssafe0nR6ba1b4G+EhQSCst94jphF+33I/ucpmBM06ppkjpUAYfbTHzwf2WoD6UjQJh/FF7qefthx+1bId/wnMjmiCqPWmQx+wN88er0+WORbRVEddhniyVKV8Gc4VUjLtRdQtN300WaDqDKpeAeQdioJ9OWMBxvhLZauaM6jANrWjz9cfT812afTTrGvKUkohBp3cBRLG3hDHVA32wq7UcNpLmtWbFRkam6go5QiCGkQwBgTY2MzBIx1LLPY45RjrVGD4jmcxV0hiBpAA8UT1Jvvg/snmc3rzFMfvtaAk6oCvJjcbkB7c49caWn2DVqIzFEmrScEhQ5YgSYM/W25bbYQ8WcZSmKuXTQ4BV7yrAkaW5+JSFYeh64WT60Vglo+DCZkkOwP8R/Xpj1ipUAjxDYzbHmYpy3i5oHEeazufK2D+7T6OjQA3hve8kz6wPuxmsbaOh5kuH4A6FFjsCf7x95GD6fB652o1P5G/LGi7N8PFJ3gq1QBRGxUEXib6iCoHMSRbBHHOHQO8/e1IAmHgMDsSbmbibDfeccs8lS1R2QyY1H6jOJwWoLvSqgDok/iIwsr0xePOBjfVKRrKHp0xT7rTphgeV1MeIXHPGXz9EEnMhJFOoO8pT4lBg6j1BM2w45G5UzR4YqHci27/oJ7AcY+jVtDx3dQgHyuYPlB+89MfWabI0EGAbgrzFvwx8e7R5TuswHp+Gm4DoV2WeXl198E8F7R5iixMmtqiTUcgAD3giNgdsDxua2Rw9R9E9T62iETcyY3+fL9fLEGqPAIH1rzvEgm2+xOAMlxBWVTLLPIib8xImLzz54JpMdp22ItP6tvjnd3yRYcmYk3Bn+nTfyx6rgix258p33254EkeEkz7X+Y6kg88SJF+g2E3859xG+JcEw4C0eRF4vB+yPltHQYlTAvNjPpNgMBVEAg3HqfPykfbzxHW5W0G/ImYF+eJ7aAKA8QmBY2J85x7VvI87+cj8owOldgTA6X6bT6/3xatYsDsBeOR2IM/L7B1xm8C+AK69SSo/1CBP8LKwMe3vOLqrQTyteIsbf/KJ3OKhU1R0Imx3+G/lYkiemJUaga3IyN7chiXhaCmeIneSBIBFjsd/X1x5mmhrSOnoJv9n3Yk1QAfFF4BmD/FG3nj2soIDLe5jy1RNxyt9uJ0kkItpVNVukGB6dcD5STciLxbpIJPvH24tZTEmQZ+0SRbpyxIyGMbTuOhB26nC1kFglai5MSIgEnmb3HrvipaYJYteJDE3BkkH7h7DzwwRzckSRfraR7c+WIpTguAFI9P8Adv1kRGCLdtAVsonZf5o+wY7A703JOkAjbnyte24iMeYjuS9AIaqhT4xBJHjHU2BkW58zi4FkMnxAC2wvG8Tcm329cXaWVYnWPMCfICPCPfpiKZe40RSI3DCRe8chvz9ceiUV94KgsRNgT0iZE+0Y8rCTEz+Htv0vj2rlgbtK3mVEzsNx1JiD1xT9HcMSbggAdbTf5RjLMk4s7Ogf58R32QQfSRJ2DbekX+eN5mssr0npn4XVlI8iIP44wXZMf/UofJh9h/LH0N1Gk2x09DSx/wAk/wCr/wCdfsj552fy+fy+RzVHO1aLrQpL3TJJMBSfExAk2X57nCr9rvF+7qrADQhYA851D5eHG+44EqI2VYAislRXOpZUFSASpIJnawxLjdXL0irVaakld+7BMDqT6i2O5M8qj4r+zDt99FFXL1n/AHbKxo/WC1YNoGwYx7+uNt2t4ZlvortTZiWpaxJBBWUU8p3becar/EcookIgg3AQCBPxcoAseokWm2GtCqrqGTbl87+l8GzCj818OygdKbszLppKvhXUS3eVVUREG+gHynpjRUOwub00/wBzmIWToNKJmeeq256743/7UhFGlUN9FWiTN7d7TB+8Y3hmcG6+BtHx3/CKykVK9BqTTM2AY3LCJ9/T0wVnmBLK0d20I1+bGIjpzny8sa3t7l2qLRA2FVSbxYyrfKVOMDnFL6kBNiFNpsWCLynUQZibbmN8eZ1EbyWjoh+kS5LsXnKinuhKyQw7wIQR5EibEX2vhjwrsHncvVNWug7kqy1Zqq0qVIEib+IrjT8OzL0l1AENqN5swJZYB2m0jyIw6zvFlqZR1KPLUyRJnTChhN9UzHI7XjHVjcZx+4QlKMlzxZ8oq0u90UampTTkBAhZrCxJBiDCifXCmugVyIKER4SptYc9WHHGGX6QSZGoCCADv1nzjBdHhwZTEEiQAx06mCk2Oxk4mElFI06pN5HfxwMcrnBQCVO8VgAJCljPU+K4n1N8Ty/aHVWSfhZdRg/72G+x+ERf8MAcS4VXACMqxe0CJ8MXBiTe/mvnhO3C3pVaR3Ok1GLbDTBJPlJA9fXClGL5s522fTlp01iTEyCCd4k+kQDf0xM03iF0EnfVYRcdCNvuwm4RmO8ZAzEsqzp2HiWACedwSRHPDPIEAPNmEA3G5gL5bXHtjjlPXyaFqIwYkEFfrHSfa8288WBTBZrgdB05jqfwxDMZkKCARJAN4G9hY+f2tihswBUUG4gAnkCeZ5iwP3dcLuW6QF5c26+sX5+EmIwQhBMSJ58o36YhTrrHxfFYav6+QjHlWlzO9tv1I5740TXlARB03j2AFxEm1jvbfEadMxAmD1Bm/LpG+2JKwGkEmSSBvbnuARt92JtPt11D5+W20YrYLPawYsTFoMdRNrDaZjfHtOqSFJXSZ57wevyHzxA1djGr0k/YLn3xavEKZ8MjUDBE3HlvPvgsLBaucBCU7yWIMHaxmTblGD6tZLiT5/Iz92KWVWF9xyEGPLEGywmTIkec79dsFIYRlcwCYN979djFt5/DHrPp2n75i34H54DpZW/xGxmIG0Bbfb88W1y2oE8rm3K/v5+gxMsUWFHVeHByW1kSZgaff6px2LKdYgADX7Ej8cdiO19ydREmcJK+EmIvECNxF/s9MW19DwJWRewvPLfa3XC6hVZTZ7C9yL8rkzJ8gcFqxkkG/UkAfLmZnl0xo+BnaqlM7Mw58iZ2g87+e04hURT4kPK49P7nDDK15POedyRc7AflgTiBAuo9ekX8zJxGR/Szs6F/nxDOyrn6TTnz/wDacfR2+E4+cdlXH0hBtufkrY+is0KZ57Y6Oh/xtFf6xxnX7Hx79rAjP0ibfuCZ9GqHH1rNZdKqLrVWBHMA74+ZftQyofMqxMaaD2NiYZpj0nGoo9vMoF0E1SacKT3TQSAJg8/6Y7/K4PJH3+G0f/Cp/wAg9MWJTCiFAAHICBjOt26y/KnmD6Uj+eKn7bpEjK5qDse7WD7l8LRgLf2yZkJw9mIJ8SgRyOpSCfK2N+KkqG6gHHxn9p3ahc3katNKNRCrKxLlbQwEQCcfV+B1+8yuWf8AipU2+aKf164WtIbEnaqu1SKSGD4pttzxl8tCjUBYl5F7nVEm8RGkgY1XH8mQveIGLB1mbAglevqfWcZ3M0GPdk7W8IH1SIIkcxa/THk9RspP7m8XxwU5iuD4QQXHiAHQAxfoZHnc4synEz3bpE6lYMbfE02M9OgO87gTjsuMupDjkum43Fhc7BgQd+p9ceZTMAaUWSTpO0BnYbMfITttfGcJ6vgLZnuLcBaoAoU6o06rcuZvZdjv/EMNMvk2plFLnQpkjfVpFv5jJPW872bUiTKXAiV2FiSZABtqPM8wSMJuMOq1Qysx0iXFzdHYke9h5g+eNN5yVFZJOb2YxqkloadKkEmT8UsTz52MdBHPEs93LiCFZzA9QHLQYjmCP72R/TVI11m0MalNmB5yCIjnyJHIG/Kb8zmQuWNdacsFa7bAhlUmL8iGnmVbzwtZeyEXVmCa3HxSEBjkCFY25kE+kHF+XzINPxSpczePiLaQLG8MV9I54R0+LU2y5DXAKyFaGUg21c/FLAmYmBvgpM5TgPTY6qepXQwBDGVMm3xQN5BgHFPE2uRWe53OJ3y1WlkUKQthyVt9z4oEeZ6GRuJcUW3dkSbmbwSST7Qed9x5EJajvVXSPEyAVRaAdgsmwPhBLWtHUSFxfOSrIgErUXSQsagF0EE7sS4kHe7RjWONXQnLgecN4we8FKJsAYtEBSPf4pPnyxo6FZS0K0Np2FxcmQB6nfyjGMynD3R10+BXEqPrARqYdWjqLwUPMHDejmwlNB4TUgaixksxJm2/PmQABh16CLNNTB5EH7DF4sPUYlrIHjMAgbwN9oMb/f7YWfTwVnSzEabU5YbjfeFkb2tJvgzvhPMco1RO2wI6dLWxGrKDA83MCLHY+xPTFTUPETAjcQQ0yNyt4jyjFXA6XikLqWpaonJlO88pHXe2GGe7K0EpNDFGme9K3UdBex6kicdMcKa8lSWopINoqFSCLnmfTz6Drgs1WEkmRb087gHzPW2M7xjitbJKFqBKgIlagE6zaDP1bQJjzwwyGbSvTpVlsGXUATBU3gQCFm7es88Zzxyh5ENfpUTJIHlz++PliynmJEWHt+RvgSJAE6gQdxB67i/2T54GrgWc6pRZBIDASLwYnaRuMZgNlrH/AE47AFPPiLFY/wCbHYBWZLhXFFFihBPMsp5jb5RHpg+hmNTmJJJF+kc+hH5YyVLidSAFtBmxj5G+H+U4+AIdWubwx9uY88bSh8kxfA3oVDIi5HRoB63i+JZ1qmkEJI5qDLDz8+nXAj56nB8e/IgMQJ9bW87RidLiMwJIQ/f6yY52GM9faNYTlCSlF8orSvALoxkTBFiCB03BwblO3uaV+4JpuNQXvGUkx7ETc7mNjirP5Rani1CmwBJYWLWMgzv63OM1wtYbVUA0wXBNvqzz35eH09+jo8cIqVM063rJdRq5LlGt7R5d69VBUWlUqaStLlJLAABCdI8W7Md4xbxzJOFZXpvq7wmAhYQUU2gHnb54yA7VKuboVqreFaqsSJNgylwOsAGBvJxpuNftnozFGhWK38baUn0Ek/PHV+g4fJyZhwIGWrNaP8t/+3Bb8TzLoiDI1Aq9FcfPwRjI1/2vuf8Ahv6d5/TAj/tVc/8AAJ9an9MLd+h19xj2q4bVTLZl2oVFVlJ1EAAHWG5md7bcsfTv2e1tXC8i3Sig/lGn8MfD+N/tCq5ig9A0UVaggtqJO4NrAcsfZP2XvPCcqOikfJ3/ACxL8BXoa8eYmlUAYAHTuNriIv1A5YyJqzcQPEQTO1yAY949Jxo+NhPHYXACqp0km9z+Z6YxmXUCky6gQXJDEQRcwD6CQff28jq72UjTwFU0/d0Rv4iH3iSR8xEi55nfbFtGpDBY8S6pEcmtJ5fD9/KcVVKwUhZEwGA9SAL+0x54lnnaTDDTGpzGwsYJtvb545m2xOYJmMxro12qEguVVNwVUSRUJvc6AdvqbQbxZFrA1DrPdsC8kIGE3MgEkAy0QDMwdjgZ8z4qTlpNRlLkSBAEARzENUlf9Q8sI8lmnFfwAaZZWBuD4SAsddoEwDB8z1Y48cC3YZmq/f1D3iqRTh6QUFoiOhghhBI2sNyCMA1+LLqZe6JUgBwxIZraRtATYAfhyGz6UTXU0wUMQVUWVwSbeRs2nocS4iHdGDqBUVpUnUJXVoCiZgCREDYHfHUoeBJk8+Upgvl2kEaHBIJDFSSCQQG2kHqk7gHFPCGCqF8KqXpuwZwQ0GY6DlvzAvbAP0Fm8Ts6oT4hokqVsLAaZGp740eW4ZTZQE8AKnQxIVi0XnVBBH8QBsLC2LfCoabbAcrWqoVrKNLASdRkgGwXTuRBI8XX0wz4jlKK1S4pi+kspk6GENKgxKkFfDa6kTBOKGofR6rOXYaT8IUlmY3A2gAgCw/hnxc7aIqVGWq4cuWLU0VokAC7t7CYB3IIjGLlQm0Q4txohQ0+JgGQ6JMEaoiRB8QBAm4YmLDCHidWYrIPDU8RkfCxJkdN5+eNBxzL02QVFHha1TRMGJBJN2NMFSAFgarm2EpzdFTBpMUtI1XmDELBUAAi5B3HvpBqvA3dC4Z5lBUMUJMiCR6gxvyseYGHvZ3O1alemhcsDqAkz9VoJO9jGFH0ZKlTSA+k3Hw6hy+A6dUG0LBw67E5A061dnHipgKLQLkNbzjSR/uHXG/0v4FjVzPt/DcktNQqjaJ88DdpM8tKlULXGk2xDs9xtMxSVxMyVvzK2MdcCdqKK1VKsJBF7x92MpcG7ttnxPj2ZrPSCBiVBJVTsCbW6DxHGxylZaWXRDQdhSC0yVZSTAGphsYPzM4Q9oMnTDd2H09SdgZBA94A98GZrLV2SC9IyGUbixk3C+xnG2Z2lZjHhs0i5xtM6iLTDpte0dBHny64uXNrrAWGB3ZXFoB3BIHQRGFnCqFWnSKNUWow06Zmy8xeJG0GeeKMxwUd73tZzOmNKiVViTEEzMGNxjkSV8l8/A6fiVOT4GNzfTv5/FtjsK17Pzfv5meSfljsLWIbP0fP6VTmIPniZcjrgXXpPKOn6PpglKgsRvvOOpisa8Mr6oAQ2iSdIPWbjnh4qXVixsPhhTPMSYvuec4ylPOsLyd9r/nguhxaoGLIonlbbqf74hxbCzT16hHwmQxgEkEG4taZIEz6b4TVMt40pkCTTqACxkG8jpIH/pxdk+Oqx8U7E8oJ6QbzykHnjqmcWrae7JMAANBIk/dPzxMfofJTaYlz3CKdViAgS9ipAsBGxI1TBPXbFPGeyKUlQpV1FtgbiQYMFRJA9MOmyhpIttQAb4F6/DPI7np9Xriup3CKVJcd5BiNQpyWfeAANTdBYmdpxspk6oxGb4ayCWXnG4/vgHRb0xse0PDSjGmaDBlAgKBcG+oEzqBvcAibYj2Y4FWzArU6OXZmhZ1ELudK3gWBk2FoxopOjNxBv2fdmBxDNdyzlEVS7MBJIBUQJsCSwvyx+i+GcMp5aiKNEFEQCBJPMkm+5JLEnnOFfYfsRS4fTJnXVZArvsIBkgDkJkzzwn7R9qKtDONTQqUGkaWG0iSeRGJlLmhpDzjqHcRIUiYmxibW9iDjFUNRRDaQTNwSwUX9bN8/eNsj96FqW0sBA6dRPzxjs5TYF1Nu7BOrlZjYezbdAdjjizws0STROhvqMzBAPlEL7XPvO18AZqnUY92B/mOWe526f7R/1EYaPRAC94QNAGo3EzfbePj87nC+AuiTEvpsbiL1DPl4lA8xPOeLUlxoGzbqLLJ0o7XHPu4X1IgfKRc2WU6bU6rNGnQFA08yOQAjxa9RtEFQRG5d5OTVJQEoTq20+ES2+zTp38x1wDmAh1qHKOXJYqNRJaNuX8XPcnpjeLpUQ1wIkLM2tFVLREAgW+ACInyG5mN8FcK4VTZQ7ioGeNVVQYIkc2nYC8GDy6BimcRSqKigIQRIFWpeIP8ACnI6vblGA81nSHJrHwtGh71LSQbkaQLRpF5FsbKUn4EvPJXmeG0aoJRTr8J8KsxaDBNiZN5Bnl54uFanRAo94Wq031QGACk7CS4DEiDpB57Y7LcbNKs9BKcOdWrU+uCtwOQj4gVHpvtSMpVeoziglG5bU1PYb31kgQZHyxVP5Kb9DHulzBFQM+pZV2CyTvaSbi7bHYXtZhcxxFYenRTXTAhy4EP5FiwATyIE4YcQqAqid45XYwp8QEEkEeFRtLwRuFFxGffS4KFyQsxSpFYE2nxA697nUT9mJjG+WFDCvXdY0kaTRQFEiFBIY3iTzESd/PCDjeUj94NWnUwJZYgiLz56pi+2D1pUxTdnSqqpZiX2uqDZQbkiIO5iIxXlQxrNRJEFGjxairj4TpJsLRA/iG9o2iDYgzFa0RyuecA8/wABjR5TjrUcoKZVmaD4yxmbwNtgCIvhBmaiksUp2u17QN9hBt6Ti3jjwpjoI+wH/p+eOiCvyJSceUfQ812toZDKilrFasKZ0UwQ6rUaCS0AADUzHSZ2gYzh4/XzKOBWdBq8N5KqVMAkm9wL+ZxhEMjSDK2vEchaOk/OBjU9mMuppE9WiJiY0wDcGPiNueNkrYtmLWrFkKVCNQb4gd45+d8SHEKgDSQ7MAAeYHh9vqjEOJR3hnY7DkPIXPrvzwKD0xE1b5JXHg1nDu0johdml1IVRI5gkn1w4yHaaJ1t4ZMmDY3NvIRt0Ax87NQ7b23OPa1SVgOet/ffGLxJmimfVanFUkxU587fZjsfKGzJJmW9mIGOxHYfsruB8Hr8seMQIvb9eWIqvn+OLQnh8ouRjSmRZJII6+39MWoxIgEgfrrsMA0kYG116Tf59TOGdN6iX0MJA3HI+nWB+jhOLC2GcPpqW0ywIjYgkz0F7jpE+WHuWoI9oZmHhgjbafiICnaw3who8brhv8sEDwwVA0+W3nOG+U4nmb68uwi06hz2+KdW339Mc807LQzzmQ7xT4VCCZhQByAO0FhERMexIwJl8hRWZLSVCmG0bFfPUFOlZ2mMMsozVaZMahCzz2ub2v5iN8V92/xwSsMNotI0nVq2UTvvB6YhSfgtclFThTOvdEaqciEa4A2GkR4RABkHckSd8d2bzByDKaMkN8VF2KlhJmGa2pf4THK+DstWqVVF3MAAhU67zMbTAvsAeeA87w9lYutMFmBBASY3ufrEatIiRz6Y2jll4YaLybbiXaOjXoqFZ0JkrMp4gAYvHWPbHyPtlxGoc09QMhgyYqASNIUET7HfnjQ5fNgnSWDOImAYAkx4STp9ZOMb23yipX+CUqKGU6hyJBg7Wggg9RyONISuRMlS4Nhkv2irSoIgol2IOl58M3kREnSZJFviHUSy8bJDMZdlQkHnMP6CCT6Y+a5CnTU02oGq9QSdMCACYJJi07EzMR0xv+G1xTVCzMxF7mYgANPUxInnPrhZaY8f3D8zRY03NgXKrDH4Znzjnvb7sW5uiAgCgEJa8zMQfO+gTgOmxBi5Llmg3vpJA+XpdPkWUWakklQQ1tjp1fe539ouDjlePktoHo05pkgQTIUiJ3vEif8ASOVjyiVXEcx3Y8Mkc2LgAGLgtPvPlyxeue1MRuSSCbxA0AhesBgPkDzlMA9XMU6OhnL7amA0gE+IgLC30Xnc+oxUcVu2Q0M6GRWumt2Y3IGoMJ5SOcbTAuLwYOIVwtRHRlQi2nSZAMDxEG5MQDOwCte8XcWza5ZIWCQNKCJHSXAuSCRtvBGzSMvxLP6aneKdJ8LEKT0lvi5SCNNiCekY1jC+RDfKZpPHW01JkioQwgyJYxYzYDxfxeZJM4pxTulOkhZ6nTqa02EFgkQIMbybTgvhuWK0Uqv4XYNUcBdwbXA6aUI6lR1OMPn+N1RWJamKdMtpClW8KxHhDc4iDAnnhrHswbSGdPP1H193oLi9xOq8TIlgYHUWmwgDDqhkyyajoMqC2qTEiykQAw3PQ+UThFwzNu1buWWblSFECBbxAWJMEyAI33iNJnKxEUadleAXEG8wIje4AFv4puLuS4pDQJnqLlWgeJp1EsLAK5WJ3JJEncz5YS08rW8BDKYI5pqlYAPxTyiSfa148a4lSqOyK5ATbwbBJLERG41k23abDFqcONJEU+MkybwQOUDeeljhxi0iaQAeDyw00rmACrR4iYuCDaZkiOXpgTtHlmWq1JiBBIPmBIsfON/IYP4nW1y9MxVHihZBMCGOnYsCJ1CLxItOO4k4zNM1WMECdMGy6tIjnaYI9DvJxpG6Ia9GYdAOvsBH4413YjLVsxRqJRpmoUdSyhggAIaCSTJuvIE3xm6vC2Ko6AgMSL8yOY6jlabg42v7MMw1CvXVY0HL6qjEwAyuIknazN9mK2oWpj+0lJ0rGnUEOlmA2HQCPLcm+F9FnFrmdsbjPcMoZitUcVSWJUEgAzJgEE2nlhBkuDVS50QEk6XY6dSzANjsbfPDc0+WPRga5aod1O0/ryxS1EzYXHLGpzfZt2DfvmapYARAvBMmZjcfbywqyfBiml3htQDAKYBEEkk8xt+oxKmhaMT35j9fPHuNytNQB8A9P/5OOxPcK0Fv+B1bnSfCQDYm/wAojbni4cJqAx3L3sdNMsNzJsCBy+eNDV4hUoOorVqc3GlSzLFpuQsG07Wnng7gtXvpJdlIJIDsL2PwiATP8WMHlfkEkxXwfs8wkt8QIIWASFERJ2XaYvhxTyVQ1GqOiSbRaCIESTEbAbcuUmScxU8Us0gCCJJERtsqz5k7Xx4a9RpFPuyqLALAzPMDoIi4Jm+0Y55ZZNlLgG4vU7sHxKzGBpMASbEnaJmAIBJxLK01hWAEgQJBYjUZ3Hta+wsMDZpIBZjrLOqkBQwBgkgeUgjy+zA68QowwCsCt4HggdQIgg32+ycNXJDvkaVswQWBBJEAHTAIMCTJnrseeJLnraWSBMEEKVI2Fhe0ixjc4U/SLoR3g1xMNOkkmLxsVK87TyAjBibMJphh8QDEHaII5+83+WL0Y7Kc5k3rVQ+twFMFYTTfreCdo8NgMRpcW8ehifCLKVsQLajpIifIeoGPalOoAxKo9vCDUEgAWtpgTJFrXE+QFTIKv7x6emo0i/jYE2EAWHqDi69lB2b4ElafEEHxMaYKSfP15nGazuTGsLXSKYWbMS4MLcxYC/MR0540FEGioXUzPO5iBqO0bDYwLwOvNl9HFQHU1hY3uffcfMYW1CaszNLK01lKdMheQiCSRuYnpN+mD8rl3axVo5sRETGx2W9+WC6WV3FKq6eIAGxA5gESImQQZIvyk4sq5qqqkd82ldQBR9FxbSQy79b2nbFeQosymU0ujiEAXTBiCouOfk1uhPXCupnWNTuUWDEmwgRInkp8QmOZbykELxCspUMrieVSqTPoQACSB0wflqhYwFGsgHxEGxsQeZg/q+FevIzI56pWpVGimwSnKamsJJHwnc7e5ww7Os+hqhVlLsfCQQQxg1De94Zhfl64fZ3Ivp7xiWGoWsYJAEkGJPuPzPp1GUm438MxZbRMXjpbYjA8qS4AxNfg+Yq1nJChSSFIuqBfDpIvOoEnTv4RNgMD5DspVqbjTTZRrSpICmLlOYvbTax5g23NQfVIOm58MCbATHW3M7gdbUnh6mzSQ0CmBIgRzMEG+qDY7euD8QQ6sV8ZydSpT0AMVVAQYkuYgUwDEbmTa/S2Fmb7FM0MpUEFRoMGD8RvMSJ0/KTjX5bL6dChBMWsbdCb39SRj3iIEAxqfmV+2SLDkYJ8tr4lZmuAfIjo9mQlUupIq1RJBMTJaQSBIsRcTNseUuztRXDNUYSbqCGVSYBKmYMWtEkADkINpUO80TcqPjsR9kBhEHb7sM64VJ1AaHEMeR6AwcN5HYLgzvAuzdOkdepGgqA0FSGnlAj287xg3N9nKJUhqwDDUTBs8kXgjc7Ec4A2AxZXyrFIQqhUmA438rX5HY/ni9KJg62BlQYCKQCADeW35jC7jfNjtMBzPAaDgKsaUQKV0mJiFIK7Ab7/ANeq8CoJT0imeaxpZzsQRPTpNrnrhtTXSPhgSDIAlibgm8dPsxW1JXlB4mmSQTNtvK08pmJ3uZ7shWvgT0+zKhdJhaQ2RgRyJmZtfcHfr1rpcCemBqXwbxpHPaOQO51Rz8ow4qUdbEMoawGljpkC97E9LXmLxibUydapGxIOrSRBtFo2vvz2wdyQWZvJ5UsQKdI01JkypQKAfCRAjfrvhhl+EqENMEhdgwEGFgcj1FonnfF+V4MUJFSoT11bsDLWnlYb2nrhmKOkAKYAJOxva5H9cDnL4GmKc7RKd3TpAlBEy0CQW1MQSdViNxywE9NdEUlc6bAEBvCrqGiebQT6AeWHVLUpK1NPXVpDexG20+I/LFCrrSEZNR3Ina8AxtEi9tsNTfoLE54bWYliHBJJgMtpJgb9Ix2CBkq62K1GI3ZSIPp5Y7F9xi2Gef4dYtCkGwXQCDNphjbnffnhBw7IUqLMVLrTmG/0mORB1NuBt1x2OxlibcSasb5WloMVHFQBZC92BEAEmQRJKgg39uWDqOcVlVQmkFZBtAQyCQALHwxjsdifkaA8zxAUEkQxAiIiSSYHlJHLFVSu61CQEWnEv4ROok89M/VmeVse47FeFaD5PCilGBIbUNQtDGbqRyUjwjAfDMpUGpywCPZUj606Zlb2NrnZj79jsVBumMY5TgCBu9YA1NAUAFoAjkCYvcSZO2Lc1WC/AqWuPCBO9rRzBJG2x3x5jsLZt0BHLUASHbSCzELp1TaBJn62/wAvOcWf4fVUyVGnaCblCTER8NpvcjHY7Dkyyyox8SUngqAL8xBuREdbGZJJjEfo+rUNZa4UMxLeE+KL89Pt92Ox2EBI0dIAVrT4YGkXibXBMxeBvzAuCMqlGrTqoFY6QpA1AtyABsAD1tF8djsNTbRLCMxXJZV0MpJM3WFvAMi5BjbyPljzumVixK+Jx4gDPi2gbzAO50+Rx7jsE+BF1eutFbju5OwAJvsTELyNv6RT3rK4UAEyPFA3MMBfYgMDIEcsdjsTGKasTLVyVXVqQd4Y+GQARB2JiLj7xEHDJW00yHSFHIwfrXYwbnf+847HYc1UUxlWWySUwSECqdhHUzyP5C+2LFyilREkAxJMRtAgfEOUbY7HYzc3VjYLWFO/j0lZ2U2AM+/68scmeoxCg7MVN5MESeX6GOx2NYcq2NleUqrVbwalixMi+qRcQQZ3MjE8wxQfAWk3EqGMiQZ2Ajl9mOx2Im6ZJ1CiEi1yCYJ2vG9xzm1zj3L1vENAGu+95Ebzzva/lbnjsdiZyYMKzWoLqqLAibRYRPmfl1wtrZ1FgKCFb62/labjyt8t8djsEHYrLqtZVIDEknY6RJjmbx/F/bA2XFNmeLFZBMAGVF/FBJAB5g747HY1q2D9BIptyeB5Qf8ApGOx2Owhn//Z', fallback:'HARVEST', cc:70, type:'Harvester', price:2499, available:true },
+  { id:5, brand:'FieldKing', name:'Seed Drill 11 Tyne', img:'data:image/jpeg;base64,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', fallback:'SEED', cc:28, type:'Seeder', price:899, available:true },
+  { id:6, brand:'Shaktiman', name:'Power Weeder X2', img:'https://assets.tractorjunction.com/tractor-junction/assets/images/images/implementTractor/8d6-plus-multi-functional-power-weeder-99-1675847338.webp', fallback:'FARM', cc:14, type:'Weeder', price:699, available:true },
+  { id:7, brand:'Swaraj', name:'Cultivator Heavy Duty', img:'https://assets.tractorjunction.com/tractor-junction/assets/images/images/implementTractor/inter-row-cultivator-33-1754906846.webp', fallback:'TOOL', cc:32, type:'Cultivator', price:949, available:true },
+  { id:8, brand:'Balwan', name:'Chaff Cutter CC-300', img:'https://dujjhct8zer0r.cloudfront.net/media/prod_image/16132064611722083345.webp', fallback:'CUTTER', cc:10, type:'Chaff Cutter', price:799, available:true },
+  { id:9, brand:'AgroKing', name:'Sprayer Boom 400L', img:'https://cpimg.tistatic.com/10283045/b/4/Rakshak-400-Tractor-Operated-Boom-Sprayer..jpg', fallback:'SPRAY', cc:18, type:'Sprayer', price:849, available:true },
+  { id:10, brand:'VST', name:'Paddy Transplanter PT-8', img:'https://assets.tractorjunction.com/tractor-junction/assets/images/images/implementTractor/8-row-paddy-transplanter-93-1591183380.webp', fallback:'PADDY', cc:22, type:'Transplanter', price:1699, available:true },
+  { id:11, brand:'CLAAS', name:'Baler Roll 250', img:'https://assets.tractorjunction.com/tractor-junction/assets/images/images/implementTractor/markant-52-1649068129.webp', fallback:'BALE', cc:65, type:'Baler', price:2199, available:true },
+  { id:12, brand:'Massey Ferguson', name:'Tractor 7250', img:'https://assets.tractorjunction.com/tractor-junction/assets/images/upload/massey-ferguson-7250-301722.webp?width=538&height=320', fallback:'TRACTOR', cc:50, type:'Tractor', price:1599, available:true }
+];
+
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDnlpxpYhYIiWp19rZbZdT8tbAdoO_Mp_Q',
+  authDomain: 'agrirent-ad874.firebaseapp.com',
+  projectId: 'agrirent-ad874',
+  storageBucket: 'agrirent-ad874.firebasestorage.app',
+  messagingSenderId: '596260081389',
+  appId: '1:596260081389:web:04847faa7820f7cacbc6e4',
+  measurementId: 'G-ZE1BXZ3LC2'
+};
+
+const FIREBASE_READY = Object.values(FIREBASE_CONFIG).every(v => typeof v === 'string' && v && !v.startsWith('YOUR_'));
+
+let auth = null;
+let db = null;
+let unsubscribeAvailability = null;
+let currentUser = null;
+let myBookings = [];
+let selectedEquipment = null;
+let bookingDays = 1;
+let pendingBooking = null;
+let scannerActive = false;
+let videoStream = null;
+let lastComputedTotal = 0;
+let lastPaymentAmount = 0;
+
+if (FIREBASE_READY) {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth();
+  db = firebase.firestore();
+} else {
+  console.warn('Firebase config is not set. Update FIREBASE_CONFIG to enable auth + database.');
+}
+
+function requireFirebase() {
+  if (!FIREBASE_READY || !auth || !db) {
+    showToast('[ERROR] Firebase is not configured. Update FIREBASE_CONFIG first.', 'error');
+    return false;
+  }
+  return true;
+}
+
+function formatDateField(value) {
+  if (!value) return '';
+  try {
+    if (typeof value === 'string') return value;
+    if (value.toDate) return value.toDate().toISOString().split('T')[0];
+    if (value.seconds) return new Date(value.seconds * 1000).toISOString().split('T')[0];
+    return String(value);
+  } catch (e) {
+    return '';
+  }
+}
+
+function formatDateTimeField(value) {
+  if (!value) return '';
+  try {
+    if (typeof value === 'string') return value;
+    if (value.toDate) return value.toDate().toLocaleDateString();
+    if (value.seconds) return new Date(value.seconds * 1000).toLocaleDateString();
+    return String(value);
+  } catch (e) {
+    return '';
+  }
+}
+
+function normalizeBooking(docId, raw) {
+  return {
+    id: raw.bookingCode || docId,
+    docId,
+    equipment: raw.equipment,
+    pickup: formatDateField(raw.pickup),
+    ret: formatDateField(raw.ret),
+    loc: raw.loc,
+    days: raw.days,
+    total: raw.total,
+    status: raw.status,
+    paymentMethod: raw.paymentMethod,
+    returnedAt: raw.returnedAt ? formatDateTimeField(raw.returnedAt) : ''
+  };
+}
+
+async function loadBookingsForCurrentUser() {
+  if (!requireFirebase() || !currentUser?.uid) {
+    myBookings = [];
+    return;
+  }
+
+  try {
+    const snapshot = await db.collection('bookings')
+      .where('userId', '==', currentUser.uid)
+      .orderBy('createdAt', 'desc')
+      .get();
+    myBookings = snapshot.docs.map(doc => normalizeBooking(doc.id, doc.data()));
+  } catch (err) {
+    // Fallback query works without composite index while keeping app usable.
+    const fallback = await db.collection('bookings')
+      .where('userId', '==', currentUser.uid)
+      .get();
+    myBookings = fallback.docs
+      .map(doc => normalizeBooking(doc.id, doc.data()))
+      .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+  }
+}
+
+function syncEquipmentAvailabilityFromBookings(bookings = []) {
+  EQUIPMENT.forEach(e => { e.available = true; });
+  bookings.forEach(b => {
+    if (b && b.status !== 'completed') {
+      const equipment = EQUIPMENT.find(e => e.id === b.equipment?.id);
+      if (equipment) equipment.available = false;
+    }
+  });
+}
+
+function watchAvailability() {
+  if (!requireFirebase()) {
+    syncEquipmentAvailabilityFromBookings([]);
+    renderEquipment(EQUIPMENT);
+    return;
+  }
+  if (unsubscribeAvailability) unsubscribeAvailability();
+  unsubscribeAvailability = db.collection('bookings')
+    .where('status', 'in', ['active', 'upcoming'])
+    .onSnapshot(snapshot => {
+      const activeBookings = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+      syncEquipmentAvailabilityFromBookings(activeBookings);
+      renderEquipment(EQUIPMENT);
+      if (document.getElementById('page-bookings').classList.contains('active')) renderBookings();
+    }, (err) => {
+      if (err?.code === 'permission-denied') {
+        showToast('[ERROR] Live availability blocked by Firestore rules.', 'error');
+        return;
+      }
+      showToast('[ERROR] Could not sync live availability', 'error');
+    });
+}
+
+function isValidEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email) && email.length <= 254;
+}
+
+function isValidPassword(password) {
+  return password && password.length >= 6;
+}
+
+function generateUPILink(upiId, amount, transactionRef, equipmentName) {
+  const payeeName = 'AgriRent';
+  const transactionNote = `Equipment Rental: ${equipmentName}`;
+  return `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${amount}&tn=${encodeURIComponent(transactionNote)}&tr=${transactionRef}`;
+}
+
+function generatePaymentQR(amount, equipmentName, bookingId) {
+  const upiId = 'agrirent@upi';
+  const upiLink = generateUPILink(upiId, amount, bookingId, equipmentName);
+  document.getElementById('qrcode').innerHTML = '';
+  new QRCode(document.getElementById('qrcode'), {
+    text: upiLink,
+    width: 200,
+    height: 200,
+    colorDark: '#4b7f2f',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+}
+
+function initScanner() {
+  if (scannerActive) return;
+  scannerActive = true;
+  const video = document.getElementById('scannerVideo');
+  if (!video) {
+    scannerActive = false;
+    showToast('[ERROR] Scanner UI is missing on this screen.', 'error');
+    return;
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(stream => {
+        videoStream = stream;
+        video.srcObject = stream;
+        video.play();
+        scanQRCode();
+      })
+      .catch(() => {
+        showToast('[ERROR] Camera access denied. Please enable camera permissions.', 'error');
+        scannerActive = false;
+      });
+  } else {
+    showToast('[ERROR] Camera not supported on this device', 'error');
+    scannerActive = false;
+  }
+}
+
+function scanQRCode() {
+  const video = document.getElementById('scannerVideo');
+  if (!video) {
+    scannerActive = false;
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+
+  function scan() {
+    if (!scannerActive) return;
+    if (!video.videoWidth || !video.videoHeight) {
+      requestAnimationFrame(scan);
+      return;
+    }
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height);
+    if (code) {
+      handleQRScan(code.data);
+      stopScanner();
+    } else {
+      requestAnimationFrame(scan);
+    }
+  }
+
+  scan();
+}
+
+function handleQRScan() {
+  showToast('[OK] QR Code detected! Processing payment...', 'success');
+  setTimeout(() => completeQRPayment(), 1500);
+}
+
+function stopScanner() {
+  scannerActive = false;
+  if (videoStream) {
+    videoStream.getTracks().forEach(track => track.stop());
+    videoStream = null;
+  }
+  document.querySelector('.scanner-container')?.classList.remove('active');
+}
+
+function completeQRPayment() {
+  processPaymentConfirmation({ ...pendingBooking, method: 'UPI/QR', timestamp: new Date().toISOString(), status: 'verified' });
+}
+
+function processPaymentConfirmation(paymentData) {
+  if (!selectedEquipment || !bookingDays) return;
+  const p = paymentData.pickup || pendingBooking?.pickup;
+  const r = paymentData.ret || pendingBooking?.ret;
+  const loc = paymentData.loc || pendingBooking?.loc;
+  // Prefer explicit paymentAmount (the charged base price). Fall back to total only if paymentAmount not provided.
+  const total = (typeof paymentData.paymentAmount === 'number') ? paymentData.paymentAmount : ((typeof paymentData.total === 'number') ? paymentData.total : (pendingBooking?.paymentAmount || lastPaymentAmount || lastComputedTotal));
+  const bookingId = paymentData.bookingId || 'RR' + Date.now().toString().slice(-6);
+
+  document.getElementById('bookingModalBody').innerHTML = `<div style="text-align:center;padding:48px 0;"><div style="font-size:52px;margin-bottom:16px;">...</div><div style="font-family:'Bebas Neue';font-size:28px;color:var(--accent2);">Processing Payment...</div><div style="color:var(--muted);margin-top:10px;font-size:14px;">Securing your booking with ${paymentData.method}</div></div>`;
+
+  setTimeout(async () => {
+    if (!requireFirebase() || !currentUser?.uid) return;
+    const bid = bookingId || 'RR' + Date.now().toString().slice(-6);
+    const status = new Date(p) <= new Date() ? 'active' : 'upcoming';
+
+    const safeUserName = (currentUser?.name || auth.currentUser?.displayName || 'Farmer').trim();
+    const safeUserEmail = (currentUser?.email || auth.currentUser?.email || '').trim();
+    const safeLocation = (loc || '').trim();
+    const safePaymentMethod = (paymentData.method || 'UPI').trim();
+
+    try {
+      await db.collection('bookings').add({
+        bookingCode: bid,
+        userId: currentUser.uid,
+        userEmail: safeUserEmail,
+        userName: safeUserName,
+        equipment: { ...selectedEquipment },
+        pickup: p,
+        ret: r,
+        loc: safeLocation,
+        days: bookingDays,
+        total,
+        status,
+        paymentMethod: safePaymentMethod,
+        paidAt: firebase.firestore.FieldValue.serverTimestamp(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await loadBookingsForCurrentUser();
+      renderBookings();
+
+      document.getElementById('bookingModalBody').innerHTML = `
+        <div class="success-screen">
+          <div class="success-icon">OK</div>
+          <div class="success-title">Booking Confirmed!</div>
+          <div class="success-msg">${selectedEquipment.brand} ${selectedEquipment.name} booking is confirmed.<br>Payment verified via ${paymentData.method}<br>Confirmation sent to your email.</div>
+          <div class="booking-id">Booking ID: ${bid}</div>
+          <div style="margin-top:20px;background:var(--card);border-radius:10px;padding:16px;border:1px solid var(--border);text-align:left;">
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+              <img src="${selectedEquipment.img}" style="width:80px;height:56px;object-fit:cover;border-radius:6px;" onerror="this.style.display='none'">
+              <div><div style="font-weight:700;font-family:'Barlow Condensed';font-size:19px;">${selectedEquipment.brand} ${selectedEquipment.name}</div><div style="font-size:12px;color:var(--muted);">${selectedEquipment.cc} HP - ${selectedEquipment.type}</div></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:var(--muted);font-size:13px;">Pickup</span><span>${p}</span></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:var(--muted);font-size:13px;">Return</span><span>${r}</span></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:var(--muted);font-size:13px;">Location</span><span style="font-size:13px;">${loc}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted);font-size:13px;">Amount Paid</span><span style="color:var(--green);font-family:'Bebas Neue';font-size:24px;">INR ${total}</span></div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:20px;width:100%;padding:14px;font-size:16px;" onclick="closeModal('bookingModal');showPage('bookings');">View My Bookings -></button>
+        </div>
+      `;
+      pendingBooking = null;
+      showToast('[OK] Payment successful! Booking confirmed.', 'success');
+    } catch (e) {
+      console.error('Booking save failed:', e);
+      if (e?.code === 'permission-denied') {
+        showToast('[ERROR] Firestore permission denied. Update bookings rules.', 'error');
+        return;
+      }
+      if (e?.code === 'unauthenticated') {
+        showToast('[ERROR] Session expired. Please login again.', 'error');
+        return;
+      }
+      if (e?.code === 'unavailable') {
+        showToast('[ERROR] Network issue. Please retry in a moment.', 'error');
+        return;
+      }
+      if (e?.code === 'failed-precondition') {
+        showToast('[ERROR] Firestore setup incomplete. Check Firebase Console.', 'error');
+        return;
+      }
+      showToast('[ERROR] Could not save booking: ' + (e?.message || 'Please try again later.'), 'error');
+    }
+  }, 2200);
+}
+
+function renderEquipment(list) {
+  const grid = document.getElementById('equipmentGrid');
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">NA</div><div class="empty-title">No equipment found</div><p>Try a different filter.</p></div>';
+    return;
+  }
+  grid.innerHTML = list.map((b, i) => `
+    <div class="equipment-card" style="animation: fadeUp 0.4s ease ${i * 0.06}s both;" onclick="openBooking(${b.id})">
+      <div class="equipment-img-wrap">
+        <img src="${b.img}" alt="${b.brand} ${b.name}" loading="lazy" onerror="handleImgError(this, '${b.fallback}')">
+        <div class="equipment-img-fallback" id="fb-${b.id}">${b.fallback}</div>
+        <div class="equipment-overlay"></div>
+        <div class="equipment-badge ${b.available ? 'badge-available' : 'badge-rented'}">${b.available ? '* Available' : '* Rented'}</div>
+      </div>
+      <div class="equipment-info">
+        <div class="equipment-brand">${b.brand}</div>
+        <div class="equipment-name">${b.name}</div>
+        <div class="equipment-specs"><span class="spec">HP ${b.cc}</span><span class="spec">TYPE ${b.type}</span></div>
+        <div class="equipment-price-row">
+          <div class="equipment-price">INR ${b.price}<span>/day</span></div>
+          <button class="rent-btn" ${!b.available ? 'disabled' : ''} onclick="event.stopPropagation();openBooking(${b.id})">${b.available ? 'Book Now' : 'Unavailable'}</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function handleImgError(img) {
+  img.style.display = 'none';
+  const fb = img.nextElementSibling;
+  if (fb) fb.style.display = 'flex';
+}
+
+function filterEquipment(type, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const map = {
+    budget: b => b.price <= 1200,
+    mid: b => b.price > 1200 && b.price <= 1800,
+    premium: b => b.price > 1800,
+    available: b => b.available
+  };
+  renderEquipment(type === 'all' ? EQUIPMENT : EQUIPMENT.filter(map[type]));
+}
+
+function showPage(n) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  document.getElementById('page-' + n).classList.add('active');
+  document.getElementById('nav-' + n)?.classList.add('active');
+  if (n === 'equipment') renderEquipment(EQUIPMENT);
+  if (n === 'bookings') renderBookings();
+}
+
+function clearAuthForms() {
+  ['loginEmail','loginPass','signupFirst','signupLast','signupEmail','signupPhone','signupPass'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+}
+
+function openAuth(tab) {
+  clearAuthForms();
+  document.getElementById('authModal').classList.add('open');
+  switchAuthTab(tab);
+}
+
+function switchAuthTab(tab) {
+  ['loginForm','signupForm'].forEach(f => document.getElementById(f).classList.remove('active'));
+  ['loginTab','signupTab'].forEach(t => document.getElementById(t).classList.remove('active'));
+  document.getElementById(tab + 'Form').classList.add('active');
+  document.getElementById(tab + 'Tab').classList.add('active');
+}
+
+function doLogin() {
+  if (!requireFirebase()) return;
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('loginPass').value;
+  if (!email || !pass) {
+    showToast('[WARN] Please fill all fields', 'error');
+    return;
+  }
+  if (!isValidEmail(email)) {
+    showToast('[ERROR] Enter a valid email address (e.g., user@gmail.com)', 'error');
+    return;
+  }
+  if (!isValidPassword(pass)) {
+    showToast('[ERROR] Password must be at least 6 characters', 'error');
+    return;
+  }
+  auth.signInWithEmailAndPassword(email, pass)
+    .then(() => {
+      closeModal('authModal');
+      showToast('[OK] Login successful.', 'success');
+    })
+    .catch((error) => {
+      const msg = error.code === 'auth/user-not-found' ? '[ERROR] No account found. Please sign up first.' : '[ERROR] Incorrect email or password';
+      showToast(msg, 'error');
+    });
+}
+
+function doSignup() {
+  if (!requireFirebase()) return;
+  const first = document.getElementById('signupFirst').value.trim();
+  const last = document.getElementById('signupLast').value.trim();
+  const email = document.getElementById('signupEmail').value.trim().toLowerCase();
+  const phone = document.getElementById('signupPhone').value.trim();
+  const pass = document.getElementById('signupPass').value;
+  if (!first || !email || !phone || !pass) {
+    showToast('[WARN] Please fill all required fields', 'error');
+    return;
+  }
+  if (!isValidEmail(email)) {
+    showToast('[ERROR] Enter a valid email address (e.g., user@gmail.com)', 'error');
+    return;
+  }
+  if (!isValidPassword(pass)) {
+    showToast('[ERROR] Password must be at least 6 characters', 'error');
+    return;
+  }
+
+  const fullName = (first + ' ' + last).trim();
+  auth.createUserWithEmailAndPassword(email, pass)
+    .then(async (cred) => {
+      closeModal('authModal');
+
+      try {
+        await db.collection('users').doc(cred.user.uid).set({
+          name: fullName,
+          email,
+          phone,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        showToast('[OK] Signup successful. You are now logged in.', 'success');
+      } catch (profileErr) {
+        console.error('Profile save error:', profileErr);
+        // Auth account is already created; keep user signed in.
+        showToast('[WARN] Account created, but profile save failed. Check Firestore rules.', 'error');
+      }
+    })
+    .catch((error) => {
+      console.error('Signup error:', error);
+
+      if (error.code === 'auth/email-already-in-use') {
+        showToast('[ERROR] This email is already registered. Please login.', 'error');
+        switchAuthTab('login');
+        return;
+      }
+      if (error.code === 'auth/invalid-email') {
+        showToast('[ERROR] Invalid email format.', 'error');
+        return;
+      }
+      if (error.code === 'auth/weak-password') {
+        showToast('[ERROR] Password is too weak. Use at least 6 characters.', 'error');
+        return;
+      }
+      if (error.code === 'auth/operation-not-allowed') {
+        showToast('[ERROR] Email/Password sign-in is disabled in Firebase Auth.', 'error');
+        return;
+      }
+
+      showToast('[ERROR] Signup failed: ' + (error.message || 'Please try again.'), 'error');
+    });
+}
+
+function setUser(u) {
+  currentUser = u;
+  document.getElementById('loginBtn').style.display = 'none';
+  document.getElementById('signupBtn').style.display = 'none';
+  document.getElementById('userInfo').style.display = 'flex';
+  document.getElementById('userGreeting').textContent = 'Hi, ' + (u.name || 'Farmer').split(' ')[0];
+}
+
+function logout() {
+  if (!requireFirebase()) return;
+  auth.signOut()
+    .then(() => showToast('Logged out successfully'))
+    .catch(() => showToast('[ERROR] Could not logout. Please try again.', 'error'));
+}
+
+function openBooking(id) {
+  if (!currentUser) {
+    showToast('Please login to book equipment', 'error');
+    openAuth('login');
+    return;
+  }
+  const b = EQUIPMENT.find(x => x.id === id);
+  if (!b.available) {
+    showToast('[ERROR] This equipment is currently rented out', 'error');
+    return;
+  }
+  selectedEquipment = b;
+  bookingDays = 1;
+  pendingBooking = null;
+  renderBookingStep1();
+  document.getElementById('bookingModal').classList.add('open');
+}
+
+function renderBookingStep1() {
+  document.getElementById('bookingModalTitle').textContent = 'Book ' + selectedEquipment.name;
+  const today = new Date().toISOString().split('T')[0];
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tStr = tomorrow.toISOString().split('T')[0];
+  document.getElementById('bookingModalBody').innerHTML = `
+    <div class="booking-equipment-preview">
+      <img class="booking-equipment-thumb" src="${selectedEquipment.img}" alt="${selectedEquipment.name}" onerror="this.style.display='none'">
+      <div>
+        <div class="booking-equipment-brand">${selectedEquipment.brand}</div>
+        <div class="booking-equipment-name">${selectedEquipment.name}</div>
+        <div style="font-size:13px;color:var(--muted);">${selectedEquipment.cc} HP - ${selectedEquipment.type}</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Pickup Date</label><input type="date" class="form-input" id="pickupDate" value="${today}" min="${today}" onchange="calcFare()"></div>
+      <div class="form-group"><label class="form-label">Return Date</label><input type="date" class="form-input" id="returnDate" value="${tStr}" min="${today}" onchange="calcFare()"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Pickup Location</label>
+      <select class="form-select" id="pickupLoc">
+        <option>Connaught Place, Delhi</option>
+        <option>Karol Bagh, Delhi</option>
+        <option>Lajpat Nagar, Delhi</option>
+        <option>Nehru Place, Delhi</option>
+        <option>Dwarka Sector 10, Delhi</option>
+      </select>
+    </div>
+    <div class="fare-summary">
+      <div class="fare-row"><span>Daily Rate</span><span>INR ${selectedEquipment.price}/day</span></div>
+      <div class="fare-row"><span>Rental Days</span><span id="daysCount">1 day</span></div>
+      <div class="fare-row"><span>Total Payable</span><span class="fare-val" id="totalAmt">INR ${selectedEquipment.price}</span></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;" onclick="goToPayment()">Proceed to Payment -></button>
+  `;
+  calcFare();
+}
+
+function calcFare() {
+  const p = document.getElementById('pickupDate')?.value;
+  const r = document.getElementById('returnDate')?.value;
+  if (!p || !r) return;
+  const days = Math.max(1, Math.ceil((new Date(r) - new Date(p)) / 86400000));
+  bookingDays = days;
+  const base = selectedEquipment.price * days;
+  lastComputedTotal = base;
+  lastPaymentAmount = base;
+  document.getElementById('daysCount').textContent = days + (days === 1 ? ' day' : ' days');
+  document.getElementById('totalAmt').textContent = 'INR ' + base;
+}
+
+function goToPayment() {
+  const p = document.getElementById('pickupDate').value;
+  const r = document.getElementById('returnDate').value;
+  const loc = document.getElementById('pickupLoc').value;
+  if (new Date(r) < new Date(p)) {
+    showToast('[WARN] Return date must be after pickup', 'error');
+    return;
+  }
+  const basePay = selectedEquipment.price * bookingDays;
+  const displayTotal = lastComputedTotal || (basePay + Math.round(basePay * .18) + 500);
+  const bookingId = 'RR' + Date.now().toString().slice(-6);
+  // store both displayed full fare (displayTotal) and the actual checkout amount (basePay)
+  pendingBooking = { pickup: p, ret: r, loc, total: displayTotal, paymentAmount: basePay, bookingId, days: bookingDays };
+  document.getElementById('bookingModalBody').innerHTML = `
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:4px;">Amount to Pay Now</div>
+      <div style="font-family:'Bebas Neue';font-size:52px;color:var(--accent);line-height:1;">INR ${basePay}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;">${selectedEquipment.brand} ${selectedEquipment.name} - ${bookingDays} day${bookingDays > 1 ? 's' : ''} - ${loc}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;">Amount is matched with equipment price and rental days.</div>
+    </div>
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;">Choose Payment Method</div>
+    <div class="payment-methods">
+      <div class="pay-method selected" id="pm-upi" onclick="selectPay('upi')"><div class="pay-method-icon">UPI</div><div class="pay-method-name">UPI / QR</div></div>
+      <div class="pay-method" id="pm-card" onclick="selectPay('card')"><div class="pay-method-icon">CARD</div><div class="pay-method-name">Card</div></div>
+    </div>
+    <div id="upiSec">
+      <div style="background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px;border:1px solid var(--border);">
+        <div style="font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);margin-bottom:12px;font-weight:700;">Step 1: Scan QR Code</div>
+        <div class="qr-container" id="qrcode">
+          <img src="WhatsApp%20Image%202026-03-31%20at%2012.07.57%20PM.jpeg" alt="Payment QR code" style="width:100%;max-width:260px;border-radius:16px;display:block;margin:0 auto;">
+        </div>
+        <p style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:12px;">Use any UPI app to scan this QR code</p>
+      </div>
+      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Or Select App</div>
+      <div class="upi-apps">
+        <div class="upi-app selected" id="ua-gpay" onclick="selUpi('gpay')">Google Pay</div>
+        <div class="upi-app" id="ua-phonepe" onclick="selUpi('phonepe')">PhonePe</div>
+        <div class="upi-app" id="ua-paytm" onclick="selUpi('paytm')">Paytm</div>
+        <div class="upi-app" id="ua-bhim" onclick="selUpi('bhim')">BHIM</div>
+      </div>
+    </div>
+    <div id="cardSec" style="display:none;">
+      <div class="form-group"><label class="form-label">Card Number</label><input type="text" class="form-input" placeholder="1234 5678 9012 3456" maxlength="19"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Expiry</label><input type="text" class="form-input" placeholder="MM/YY" maxlength="5"></div>
+        <div class="form-group"><label class="form-label">CVV</label><input type="password" class="form-input" placeholder="***" maxlength="3"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Name on Card</label><input type="text" class="form-input" placeholder="Rahul Sharma"></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;padding:14px;font-size:17px;margin-top:16px;" onclick="confirmPayment(${basePay},'${p}','${r}','${loc}','${bookingId}')">Pay INR ${basePay} Securely -></button>
+    <button class="btn btn-ghost" style="width:100%;padding:10px;margin-top:8px;font-size:14px;" onclick="renderBookingStep1()"><- Back to Details</button>
+  `;
+}
+
+function selectPay(m) {
+  document.getElementById('pm-upi').classList.toggle('selected', m === 'upi');
+  document.getElementById('pm-card').classList.toggle('selected', m === 'card');
+  document.getElementById('upiSec').style.display = m === 'upi' ? 'block' : 'none';
+  document.getElementById('cardSec').style.display = m === 'card' ? 'block' : 'none';
+}
+
+function selUpi(id) {
+  ['gpay', 'phonepe', 'paytm', 'bhim'].forEach(a => document.getElementById('ua-' + a)?.classList.remove('selected'));
+  document.getElementById('ua-' + id)?.classList.add('selected');
+}
+
+function confirmPayment(total, pickup, ret, loc, bookingId) {
+  const paymentMethod = document.getElementById('pm-upi').classList.contains('selected') ? 'UPI' : 'Card';
+  if (paymentMethod === 'Card') {
+    const cardNum = document.querySelector('#cardSec .form-input')?.value.trim();
+    if (!cardNum || cardNum.length < 13) {
+      showToast('[WARN] Please enter a valid card number', 'error');
+      return;
+    }
+  }
+  // Ensure the pending booking records the actual payment amount (base price)
+  pendingBooking = { ...(pendingBooking || {}), pickup, ret, loc, paymentAmount: total, total: total, bookingId };
+  processPaymentConfirmation({ ...pendingBooking, method: paymentMethod, timestamp: new Date().toISOString(), status: 'verified' });
+}
+
+function renderBookings() {
+  const list = document.getElementById('bookingsList');
+  if (!currentUser) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">LOCK</div><div class="empty-title">Login Required</div><p>Please login to view your bookings.</p><br><br><button class="btn btn-primary" onclick="openAuth(\'login\')">Login Now</button></div>';
+    return;
+  }
+  if (!myBookings.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">BOOK</div><div class="empty-title">No Bookings Yet</div><p>Your bookings will appear here after you rent equipment.</p><br><br><button class="btn btn-primary" onclick="showPage(\'equipment\')">Browse Equipment</button></div>';
+    return;
+  }
+  list.innerHTML = myBookings.map(b => `
+    <div class="booking-item">
+      <img class="booking-item-thumb" src="${b.equipment.img}" alt="${b.equipment.name}" onerror="this.style.display='none'">
+      <div class="booking-item-info">
+        <div class="booking-item-name">${b.equipment.brand} ${b.equipment.name}</div>
+        <div class="booking-item-dates">LOC ${b.loc} &nbsp;-&nbsp; DATE ${b.pickup} -> ${b.ret} &nbsp;-&nbsp; ${b.days} day${b.days > 1 ? 's' : ''}</div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="status-badge status-${b.status}">${b.status}</span>
+          <span style="font-size:11px;color:var(--muted);">PAY ${b.paymentMethod || 'Paid'}</span>
+          <span style="font-size:11px;color:var(--muted);">ID: ${b.id}</span>
+        </div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div class="booking-item-price">INR ${b.total}</div>
+        <div style="font-size:11px;color:var(--green);margin-top:3px;">[OK] Paid</div>
+        ${b.status !== 'completed' ? `<button class="btn btn-ghost" style="margin-top:8px;padding:8px 12px;font-size:13px;" onclick="returnEquipment('${b.id}')">Return Equipment</button>` : `<div style="font-size:11px;color:var(--muted);margin-top:8px;">Returned ${b.returnedAt ? ('on ' + b.returnedAt) : ''}</div>`}
+      </div>
+    </div>
+  `).join('');
+}
+
+function returnEquipment(bookingId) {
+  if (!currentUser) {
+    showToast('Please login to manage bookings', 'error');
+    return;
+  }
+  const booking = myBookings.find(b => b.id === bookingId);
+  if (!booking) {
+    showToast('[ERROR] Booking not found', 'error');
+    return;
+  }
+  if (booking.status === 'completed') {
+    showToast('[WARN] Equipment already returned', 'error');
+    return;
+  }
+  if (!confirm(`Return ${booking.equipment.brand} ${booking.equipment.name}?`)) return;
+  if (!requireFirebase()) return;
+
+  db.collection('bookings').doc(booking.docId).update({
+    status: 'completed',
+    returnedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  })
+    .then(async () => {
+      await loadBookingsForCurrentUser();
+      renderBookings();
+      showToast('[OK] Equipment returned successfully. It is now available.', 'success');
+    })
+    .catch(() => showToast('[ERROR] Could not update booking status.', 'error'));
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  stopScanner();
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => {
+  if (e.target === m) {
+    m.classList.remove('open');
+    stopScanner();
+  }
+}));
+
+async function initializeAuthFlow() {
+  if (!FIREBASE_READY) {
+    renderEquipment(EQUIPMENT);
+    showToast('[INFO] Firebase not configured. Set FIREBASE_CONFIG to enable auth.', 'info');
+    return;
+  }
+
+  watchAvailability();
+  auth.onAuthStateChanged(async (fbUser) => {
+    if (!fbUser) {
+      currentUser = null;
+      myBookings = [];
+      clearAuthForms();
+      ['loginBtn', 'signupBtn'].forEach(id => document.getElementById(id).style.display = '');
+      document.getElementById('userInfo').style.display = 'none';
+      renderBookings();
+      return;
+    }
+
+    let profile = { name: 'Farmer', phone: '', email: fbUser.email || '' };
+    try {
+      const profileSnap = await db.collection('users').doc(fbUser.uid).get();
+      if (profileSnap.exists) {
+        profile = { ...profile, ...profileSnap.data() };
+      } else {
+        await db.collection('users').doc(fbUser.uid).set({
+          name: fbUser.email ? fbUser.email.split('@')[0] : 'Farmer',
+          email: fbUser.email || '',
+          phone: '',
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+    } catch (e) {
+      // Keep session active even if profile read fails.
+    }
+
+    setUser({
+      uid: fbUser.uid,
+      name: profile.name || 'Farmer',
+      email: fbUser.email || profile.email || '',
+      phone: profile.phone || ''
+    });
+
+    try {
+      await loadBookingsForCurrentUser();
+      renderBookings();
+    } catch (err) {
+      console.error('Initial bookings load failed:', err);
+      myBookings = [];
+      renderBookings();
+      showToast('[ERROR] Could not load bookings. Please refresh.', 'error');
+    }
+  });
+}
+
+renderEquipment(EQUIPMENT);
+initializeAuthFlow();
+</script>
+</body>
+</html>
+
+
+
+
